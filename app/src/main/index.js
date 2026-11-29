@@ -4,12 +4,13 @@ import { join, tmpdir } from 'node:path'
 import { promises as fs, createWriteStream } from 'node:fs'
 import archiver from 'archiver'
 import updater from 'electron-updater'
-const { autoUpdater } = updater
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
 import { encodeReceipt, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, sendBytes } from './printer-transport.js'
+import { defaultPrinterProfile } from '../shared/paper.js'
 
+const { autoUpdater } = updater
 let database
 let paths
 let mainWindow
@@ -36,22 +37,7 @@ function defaultCompany() {
 }
 
 function defaultPrinter() {
-  return {
-    id: 'default',
-    name: 'Counter Printer',
-    connectionType: 'network',
-    networkHost: '',
-    networkPort: 9100,
-    systemPrinterName: '',
-    paperWidthMm: 80,
-    printableWidthMm: 72,
-    characterWidth: 48,
-    dotDensity: 8,
-    encoding: 'CP437',
-    cutAfterPrint: true,
-    feedLinesAfterPrint: 2,
-    timeoutMs: 5000
-  }
+  return defaultPrinterProfile()
 }
 
 function localDateParts(date = new Date()) {

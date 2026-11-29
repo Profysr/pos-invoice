@@ -9,6 +9,7 @@ import {
   TextInput
 } from '@mantine/core'
 import { useForm } from '@mantine/form'
+import { PRINT_CONFIG } from '../../../shared/paper.js'
 
 /**
  * Printer settings for the MVP: LAN TCP printing only, 80 mm paper only.
@@ -28,9 +29,9 @@ function PrinterSettingsSection({
       connectionType: 'network',
       networkHost: initialData.networkHost || '',
       networkPort: Number(initialData.networkPort) || 9100,
-      paperWidthMm: '80',
-      printableWidthMm: Number(initialData.printableWidthMm) || 72,
-      characterWidth: Number(initialData.characterWidth) || 48,
+      paperWidthMm: String(PRINT_CONFIG.paperWidthMm),
+      printableWidthMm: Number(initialData.printableWidthMm) || PRINT_CONFIG.printableWidthMm,
+      characterWidth: Number(initialData.characterWidth) || PRINT_CONFIG.characterWidth,
       dotDensity: Number(initialData.dotDensity) || 8,
       encoding: initialData.encoding || 'CP437',
       cutAfterPrint: initialData.cutAfterPrint ?? true,
@@ -41,9 +42,7 @@ function PrinterSettingsSection({
 
   const buildProfile = (values) => ({
     ...values,
-    paperWidthMm: 80,
-    printableWidthMm: 72,
-    characterWidth: 48,
+    ...PRINT_CONFIG,
     usbVendorId: null,
     usbProductId: null
   })

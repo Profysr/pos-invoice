@@ -11,6 +11,7 @@ import {
   parseMoneyToMinorUnits,
   storedShippingReceiptToDraft
 } from '../../../shared/invoice.js'
+import { PRINT_CONFIG } from '../../../shared/paper.js'
 
 function createId() {
   return globalThis.crypto?.randomUUID?.() ?? `row-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -185,7 +186,7 @@ function NewInvoiceEditor({ bootstrap, editInvoice = null }) {
         <ScrollArea style={{ width: '100%' }} offsetScrollbars="y">
           <ReceiptPreview
             receiptData={receiptData}
-            printer={bootstrap?.printer || { characterWidth: 48, paperWidthMm: 80 }}
+            printer={bootstrap?.printer || PRINT_CONFIG}
           />
         </ScrollArea>
       </Flex>

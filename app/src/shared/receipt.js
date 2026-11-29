@@ -4,6 +4,7 @@ import {
   formatReceiptTime,
   groupTrackingNumber
 } from './invoice.js'
+import { paperPreset } from './paper.js'
 
 export { formatReceiptDate, formatReceiptTime, groupTrackingNumber }
 
@@ -28,12 +29,13 @@ export { RECEIPT_TEMPLATE }
  * @returns {object} profile for retail-print-kit render()
  */
 export function buildPrinterProfile(printer) {
+  const config = paperPreset(printer?.paperWidthMm)
   return {
     ...profiles['generic-escpos'],
-    paper: 80,
+    paper: config.paperWidthMm,
     columns: {
-      a: Number(printer?.characterWidth) || 48,
-      b: Number(printer?.characterWidth) || 48
+      a: Number(printer?.characterWidth) || config.characterWidth,
+      b: Number(printer?.characterWidth) || config.characterWidth
     },
     cut: 'feed-and-cut'
   }

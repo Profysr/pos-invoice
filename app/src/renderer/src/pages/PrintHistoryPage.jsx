@@ -20,6 +20,7 @@ import {
   buildReceiptPreviewHtml
 } from '../../../shared/receipt.js'
 import { makeReceiptData } from '../../../shared/invoice.js'
+import { PRINT_CONFIG } from '../../../shared/paper.js'
 
 const ROWS_PER_PAGE_DEFAULT = 15
 

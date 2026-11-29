@@ -3,21 +3,9 @@ import { Alert, Button, Flex, Group, Loader, Modal, NavLink, Text } from '@manti
 import { notifications } from '@mantine/notifications'
 import { IconAlertCircle, IconCloudDownload, IconPrinter } from '@tabler/icons-react'
 import PrinterSettingsSection from './PrinterSettingsSection'
+import { defaultPrinterProfile } from '../../../shared/paper.js'
 
-const defaultPrinter = {
-  id: 'default',
-  name: 'Counter Printer',
-  connectionType: 'network',
-  networkHost: '',
-  networkPort: 9100,
-  paperWidthMm: 80,
-  printableWidthMm: 72,
-  characterWidth: 48,
-  encoding: 'CP437',
-  cutAfterPrint: true,
-  feedLinesAfterPrint: 2,
-  timeoutMs: 5000
-}
+const defaultPrinter = defaultPrinterProfile()
 
 const navItems = [
   { id: 'printer', label: 'Printer', icon: IconPrinter },
