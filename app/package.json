@@ -47,6 +47,7 @@
     "archiver": "^7.0.1",
     "electron-updater": "^6.0.0",
     "iconv-lite": "^0.7.3",
+    "papaparse": "^5.7.1",
     "retail-print-kit": "0.4.0",
     "usb": "2.19.2"
   },
