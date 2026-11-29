@@ -265,10 +265,15 @@ test('enforces invoice-number uniqueness and records print history', (t) => {
   ]
 
   store.saveInvoice(invoice, items)
-  assert.throws(
-    () => store.saveInvoice({ ...invoice, id: 'invoice-2' }, [{ ...items[0], id: 'item-2' }]),
-    /UNIQUE constraint failed/
+  // Duplicate invoice numbers are allowed: users may re-input the same receipt.
+  const duplicate = store.saveInvoice(
+    { ...invoice, id: 'invoice-2' },
+    [{ ...items[0], id: 'item-2' }]
   )
+  assert.equal(duplicate.id, 'invoice-2')
+  assert.equal(duplicate.invoiceNumber, 'INV-001')
+  assert.equal(store.getInvoice('invoice-1').invoiceNumber, 'INV-001')
+  assert.equal(store.getInvoice('invoice-2').invoiceNumber, 'INV-001')
 
   store.addPrintHistory({
     id: 'print-1',

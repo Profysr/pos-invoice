@@ -54,7 +54,7 @@ const migrations = [
 
       CREATE TABLE invoices (
         id TEXT PRIMARY KEY,
-        invoice_number TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        invoice_number TEXT NOT NULL,
         invoice_date TEXT NOT NULL,
         invoice_time TEXT NOT NULL,
         customer_name TEXT NOT NULL DEFAULT '',
@@ -227,6 +227,7 @@ const migrations = [
         batch_id TEXT NOT NULL REFERENCES print_batches(id) ON DELETE CASCADE,
         receipt_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
         sequence_number INTEGER NOT NULL CHECK (sequence_number >= 0),
+        print_status TEXT NOT NULL DEFAULT 'pending' CHECK (print_status IN ('pending', 'printing', 'succeeded', 'failed')),
         UNIQUE (batch_id, receipt_id)
       );
 
@@ -1014,10 +1015,10 @@ export function createDatabaseStore(databasePath) {
       database
         .prepare(
           `UPDATE print_batches
-             SET status = ?, successful_prints = ?, failed_prints = ?, updated_at = ?
+             SET status = ?, successful_prints = ?, failed_prints = ?
            WHERE id = ?`
         )
-        .run(status, successfulPrints, failedPrints, now(), id)
+        .run(status, successfulPrints, failedPrints, id)
       return true
     },
 
