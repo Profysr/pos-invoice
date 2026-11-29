@@ -13,14 +13,21 @@ export const ValidationPanel = memo(function ValidationPanel({ validation }) {
       <Paper withBorder p="md" radius="sm">
         <Group justify="space-between" wrap="nowrap">
           <Stack>
-            <Text fw={600} size="sm">Validation Summary</Text>
+            <Text fw={600} size="sm">
+              Validation Summary
+            </Text>
             <Text size="xs" c="dimmed">
-              {validation.rows.length} entries • {validRows.length} valid • {invalidRows.length} invalid
+              {validation.rows.length} entries • {validRows.length} valid • {invalidRows.length}{' '}
+              invalid
             </Text>
           </Stack>
           <Group gap="xs">
             {invalidRows.length > 0 && (
-              <Button size="xs" color="red" leftSection={<IconAlertCircle size={14} stroke={1.5} />}>
+              <Button
+                size="xs"
+                color="red"
+                leftSection={<IconAlertCircle size={14} stroke={1.5} />}
+              >
                 {invalidRows.length} invalid
               </Button>
             )}
@@ -35,14 +42,25 @@ export const ValidationPanel = memo(function ValidationPanel({ validation }) {
 
       {invalidRows.length > 0 && (
         <Paper withBorder p="md" radius="sm" style={{ overflow: 'auto', maxHeight: 200 }}>
-          <Text fw={600} size="sm" mb="sm">Invalid Entries</Text>
+          <Text fw={600} size="sm" mb="sm">
+            Invalid Entries
+          </Text>
           <Stack gap="xs">
             {invalidRows.map((result) => {
               const entry = result.entry
               return (
-                <Paper p="xs" radius="sm" key={result.rowNumber} style={{ borderLeft: '3px solid #dc3545' }}>
-                  <Text size="xs" fw={600}>Row {result.rowNumber}: {entry.invoiceNumber ?? 'Unknown'}</Text>
-                  <Text size="xs" c="dimmed">{result.errors.join(', ')}</Text>
+                <Paper
+                  p="xs"
+                  radius="sm"
+                  key={result.rowNumber}
+                  style={{ borderLeft: '3px solid #dc3545' }}
+                >
+                  <Text size="xs" fw={600}>
+                    Row {result.rowNumber}: {entry.invoiceNumber ?? 'Unknown'}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {result.errors.join(', ')}
+                  </Text>
                 </Paper>
               )
             })}

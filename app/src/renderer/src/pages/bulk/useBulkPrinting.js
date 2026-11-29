@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { parseCsv } from './csv.js'
 import { validateCsvImport, buildCsvTemplate } from './validation.js'
+import { runBatchPrint } from './runBatch.js'
 
 // Two grouped state objects:
 //   csv: file selection, parsing, validation, per-row selection
@@ -67,14 +68,17 @@ export function useBulkPrinting() {
     }
   }, [])
 
-  const handleDrop = useCallback((event) => {
-    event.preventDefault()
-    const file = event.dataTransfer.files?.[0]
-    if (!file) return
-    setCsvFile(file)
-    setFileName(file.name)
-    processFile(file)
-  }, [processFile])
+  const handleDrop = useCallback(
+    (event) => {
+      event.preventDefault()
+      const file = event.dataTransfer.files?.[0]
+      if (!file) return
+      setCsvFile(file)
+      setFileName(file.name)
+      processFile(file)
+    },
+    [processFile]
+  )
 
   const handleRemoveFile = useCallback(() => {
     setCsvFile(null)
@@ -115,54 +119,60 @@ export function useBulkPrinting() {
     setBatchNumber('')
   }, [])
 
-  const handlePrintAll = useCallback(async (api) => {
-    if (!canPrint) return
+  const handlePrintAll = useCallback(
+    async (api) => {
+      if (!canPrint) return
 
-    setStatus('printing')
-    setCurrentReceipt(0)
-    setTotalReceipts(selectedValidRows.length)
-    setSucceededCount(0)
-    setFailedCount(0)
-    setBatchNumber('')
-    setBatchId(null)
-    cancelledRef.current = false
+      setStatus('printing')
+      setCurrentReceipt(0)
+      setTotalReceipts(selectedValidRows.length)
+      setSucceededCount(0)
+      setFailedCount(0)
+      setBatchNumber('')
+      setBatchId(null)
+      cancelledRef.current = false
 
-    let cancelled = false
-    try {
-      const printer = await api.getPrinter()
-      if (!printer) {
+      let cancelled
+      try {
+        const printer = await api.getPrinter()
+        if (!printer) {
+          setStatus('idle')
+          return {
+            error:
+              'No printer configured. Open Settings and configure a printer before bulk printing.'
+          }
+        }
+
+        const entries = selectedValidRows.map((r) => r.entry)
+        const result = await runBatchPrint({
+          api,
+          entries,
+          onCancelled: () => cancelledRef.current
+        })
+        cancelled = result.cancelled
+        if (!cancelled) {
+          setBatchId(result.batchId)
+          setBatchNumber(result.batchNumber || '')
+          setCurrentReceipt(result.receiptIds.length)
+          setSucceededCount(result.succeeded)
+          setFailedCount(result.failed)
+
+          const statusResult =
+            result.failed === 0
+              ? 'completed'
+              : result.succeeded === 0
+                ? 'failed'
+                : 'partially_failed'
+          setStatus(statusResult)
+        }
+        return { cancelled }
+      } catch (error) {
         setStatus('idle')
-        return { error: 'No printer configured. Open Settings and configure a printer before bulk printing.' }
+        return { error: error instanceof Error ? error.message : String(error) }
       }
-
-      const entries = selectedValidRows.map((r) => r.entry)
-      const result = await runBatchPrint({
-        api,
-        entries,
-        onCancelled: () => cancelledRef.current
-      })
-      cancelled = result.cancelled
-      if (!cancelled) {
-        setBatchId(result.batchId)
-        setBatchNumber(result.batchNumber || '')
-        setCurrentReceipt(result.receiptIds.length)
-        setSucceededCount(result.succeeded)
-        setFailedCount(result.failed)
-
-        const statusResult =
-          result.failed === 0
-            ? 'completed'
-            : result.succeeded === 0
-              ? 'failed'
-              : 'partially_failed'
-        setStatus(statusResult)
-      }
-      return { cancelled }
-    } catch (error) {
-      setStatus('idle')
-      return { error: error instanceof Error ? error.message : String(error) }
-    }
-  }, [canPrint, selectedValidRows])
+    },
+    [canPrint, selectedValidRows]
+  )
 
   return {
     // CSV side

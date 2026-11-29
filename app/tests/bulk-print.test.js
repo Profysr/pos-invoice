@@ -19,7 +19,10 @@ const ENTRY = {
   destZip: '2'
 }
 
-function makeApi({ printResults = [], createBatchResult = { id: 'batch-1', batchNumber: 'BATCH-123' } } = {}) {
+function makeApi({
+  printResults = [],
+  createBatchResult = { id: 'batch-1', batchNumber: 'BATCH-123' }
+} = {}) {
   const calls = { getPrinter: 0, printInvoice: 0, createBatch: 0, updateBatchProgress: 0 }
   let printIndex = 0
 
@@ -30,7 +33,10 @@ function makeApi({ printResults = [], createBatchResult = { id: 'batch-1', batch
     },
     printInvoice: async (payload) => {
       calls.printInvoice++
-      const result = printResults[printIndex++] ?? { invoice: { id: payload.invoice.id }, print: { status: 'succeeded' } }
+      const result = printResults[printIndex++] ?? {
+        invoice: { id: payload.invoice.id },
+        print: { status: 'succeeded' }
+      }
       return result
     },
     createBatch: async (payload) => {
@@ -49,12 +55,14 @@ function makeApi({ printResults = [], createBatchResult = { id: 'batch-1', batch
   return { api, calls }
 }
 
-test('runBatchPrint: prints each entry once, creates batch once, finalizes once', async (t) => {
-  const { api, calls } = makeApi({ printResults: [
-    { invoice: { id: 'inv-1' }, print: { status: 'succeeded' } },
-    { invoice: { id: 'inv-2' }, print: { status: 'failed' } },
-    { invoice: { id: 'inv-3' }, print: { status: 'succeeded' } }
-  ] })
+test('runBatchPrint: prints each entry once, creates batch once, finalizes once', async () => {
+  const { api, calls } = makeApi({
+    printResults: [
+      { invoice: { id: 'inv-1' }, print: { status: 'succeeded' } },
+      { invoice: { id: 'inv-2' }, print: { status: 'failed' } },
+      { invoice: { id: 'inv-3' }, print: { status: 'succeeded' } }
+    ]
+  })
 
   const result = await runBatchPrint({ api, entries: [ENTRY, ENTRY, ENTRY] })
 
@@ -68,12 +76,14 @@ test('runBatchPrint: prints each entry once, creates batch once, finalizes once'
   deepStrictEqual(result.receiptIds, ['inv-1', 'inv-2', 'inv-3'])
 })
 
-test('runBatchPrint: partial failure continues remaining receipts and records partially_failed', async (t) => {
-  const { api, calls } = makeApi({ printResults: [
-    { invoice: { id: 'inv-1' }, print: { status: 'succeeded' } },
-    { invoice: { id: 'inv-2' }, print: { status: 'failed' } },
-    { invoice: { id: 'inv-3' }, print: { status: 'succeeded' } }
-  ] })
+test('runBatchPrint: partial failure continues remaining receipts and records partially_failed', async () => {
+  const { api, calls } = makeApi({
+    printResults: [
+      { invoice: { id: 'inv-1' }, print: { status: 'succeeded' } },
+      { invoice: { id: 'inv-2' }, print: { status: 'failed' } },
+      { invoice: { id: 'inv-3' }, print: { status: 'succeeded' } }
+    ]
+  })
 
   const result = await runBatchPrint({ api, entries: [ENTRY, ENTRY, ENTRY] })
 
@@ -83,11 +93,13 @@ test('runBatchPrint: partial failure continues remaining receipts and records pa
   strictEqual(calls.createBatch, 1)
 })
 
-test('runBatchPrint: all failed → batch status failed', async (t) => {
-  const { api, calls } = makeApi({ printResults: [
-    { invoice: { id: 'inv-1' }, print: { status: 'failed' } },
-    { invoice: { id: 'inv-2' }, print: { status: 'failed' } }
-  ] })
+test('runBatchPrint: all failed → batch status failed', async () => {
+  const { api, calls } = makeApi({
+    printResults: [
+      { invoice: { id: 'inv-1' }, print: { status: 'failed' } },
+      { invoice: { id: 'inv-2' }, print: { status: 'failed' } }
+    ]
+  })
 
   const result = await runBatchPrint({ api, entries: [ENTRY, ENTRY] })
 
@@ -96,7 +108,7 @@ test('runBatchPrint: all failed → batch status failed', async (t) => {
   strictEqual(calls.updateBatchProgress, 1)
 })
 
-test('runBatchPrint: cancellation stops after current receipt, no batch created', async (t) => {
+test('runBatchPrint: cancellation stops after current receipt, no batch created', async () => {
   const printResults = [
     { invoice: { id: 'inv-1' }, print: { status: 'succeeded' } },
     { invoice: { id: 'inv-2' }, print: { status: 'succeeded' } }
@@ -119,11 +131,13 @@ test('runBatchPrint: cancellation stops after current receipt, no batch created'
   strictEqual(calls.printInvoice, 1) // only the first receipt printed
 })
 
-test('runBatchPrint: malformed print response counted as failure, continues', async (t) => {
-  const { api, calls } = makeApi({ printResults: [
-    { invoice: { id: 'inv-1' } }, // missing print.status
-    { invoice: { id: 'inv-2' }, print: { status: 'succeeded' } }
-  ] })
+test('runBatchPrint: malformed print response counted as failure, continues', async () => {
+  const { api, calls } = makeApi({
+    printResults: [
+      { invoice: { id: 'inv-1' } }, // missing print.status
+      { invoice: { id: 'inv-2' }, print: { status: 'succeeded' } }
+    ]
+  })
 
   const result = await runBatchPrint({ api, entries: [ENTRY, ENTRY] })
 
@@ -132,12 +146,14 @@ test('runBatchPrint: malformed print response counted as failure, continues', as
   strictEqual(calls.createBatch, 1)
 })
 
-test('runBatchPrint: printInvoice throwing is counted as failure, continues', async (t) => {
-  const { api, calls } = makeApi({ printResults: [
-    null, // will be replaced by throw below
-    { invoice: { id: 'inv-2' }, print: { status: 'succeeded' } }
-  ] })
-  api.printInvoice = async (payload) => {
+test('runBatchPrint: printInvoice throwing is counted as failure, continues', async () => {
+  const { api, calls } = makeApi({
+    printResults: [
+      null, // will be replaced by throw below
+      { invoice: { id: 'inv-2' }, print: { status: 'succeeded' } }
+    ]
+  })
+  api.printInvoice = async () => {
     calls.printInvoice++
     if (calls.printInvoice === 1) throw new Error('printer timeout')
     return { invoice: { id: 'inv-2' }, print: { status: 'succeeded' } }
@@ -150,7 +166,7 @@ test('runBatchPrint: printInvoice throwing is counted as failure, continues', as
   strictEqual(calls.createBatch, 1)
 })
 
-test('runBatchPrint: empty entries returns early, no batch created', async (t) => {
+test('runBatchPrint: empty entries returns early, no batch created', async () => {
   const { api, calls } = makeApi()
   const result = await runBatchPrint({ api, entries: [] })
 

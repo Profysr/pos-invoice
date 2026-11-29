@@ -87,28 +87,38 @@ export default function BulkPrintingPage() {
       style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
       <Stack gap="sm" style={{ minHeight: 0, overflow: 'auto' }}>
-        <Text fw={600} size="lg">Bulk Printing</Text>
+        <Text fw={600} size="lg">
+          Bulk Printing
+        </Text>
         <Text size="sm" c="dimmed">
           Upload a CSV file, validate entries, choose which to print, then print them in one batch.
         </Text>
 
         {/* Upload area */}
-        <Paper withBorder p="md" radius="sm" style={{ borderStyle: 'dashed' }} onDrop={handleDrop} onDragOver={(e) => e.preventDefault()}>
+        <Paper
+          withBorder
+          p="md"
+          radius="sm"
+          style={{ borderStyle: 'dashed' }}
+          onDrop={handleDrop}
+          onDragOver={(e) => e.preventDefault()}
+        >
           <Group justify="space-between" align="center" wrap="nowrap">
             <Stack>
-              <Text fw={600} size="sm">Upload CSV</Text>
-              <Text size="xs" c="dimmed">Drag and drop a CSV file or click to browse</Text>
+              <Text fw={600} size="sm">
+                Upload CSV
+              </Text>
+              <Text size="xs" c="dimmed">
+                Drag and drop a CSV file or click to browse
+              </Text>
             </Stack>
-            <Input
-              type="file"
-              accept=".csv"
-              onChange={handleFileChange}
-              disabled={isPrinting}
-            />
+            <Input type="file" accept=".csv" onChange={handleFileChange} disabled={isPrinting} />
           </Group>
           {csvFile && (
             <Group mt="sm" justify="space-between" wrap="nowrap">
-              <Text size="xs" c="dimmed">{fileName}</Text>
+              <Text size="xs" c="dimmed">
+                {fileName}
+              </Text>
               <Button
                 size="xs"
                 variant="default"
@@ -132,9 +142,7 @@ export default function BulkPrintingPage() {
           </Button>
         </Group>
 
-        {validation && (
-          <ValidationPanel validation={validation} />
-        )}
+        {validation && <ValidationPanel validation={validation} />}
 
         {validation && validation.rows.length > 0 && (
           <Stack gap="sm" style={{ flex: 1, minHeight: 0 }}>
@@ -149,11 +157,7 @@ export default function BulkPrintingPage() {
         {/* Select-all / print controls */}
         {validRows.length > 0 && (
           <Group gap="sm" wrap="wrap" mt="sm">
-            <Button
-              size="xs"
-              onClick={handleToggleAll}
-              disabled={isPrinting}
-            >
+            <Button size="xs" onClick={handleToggleAll} disabled={isPrinting}>
               {selectedValidRows.length === validRows.length ? 'Uncheck all' : 'Check all valid'}
             </Button>
             <Button

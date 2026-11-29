@@ -1,10 +1,12 @@
 import { memo } from 'react'
-import { Checkbox, Group, Paper, Stack, Table, Text } from '@mantine/core'
+import { Checkbox, Paper, Table, Text } from '@mantine/core'
 
 export const PreviewTable = memo(function PreviewTable({ rows, selected, onToggleRow }) {
   return (
     <Paper withBorder p="md" radius="sm" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-      <Text fw={600} size="sm" mb="sm">Receipt Preview</Text>
+      <Text fw={600} size="sm" mb="sm">
+        Receipt Preview
+      </Text>
       <Table highlightOnHover verticalSpacing="xs">
         <Table.Thead>
           <Table.Tr>
@@ -43,7 +45,12 @@ export const PreviewTable = memo(function PreviewTable({ rows, selected, onToggl
                 <Table.Td>{destination}</Table.Td>
                 <Table.Td style={{ textAlign: 'right' }}>{entry.price ?? ''}</Table.Td>
                 <Table.Td>
-                  <span style={{ color: status.color === 'green' ? '#198754' : '#dc3545', fontWeight: 600 }}>
+                  <span
+                    style={{
+                      color: status.color === 'green' ? '#198754' : '#dc3545',
+                      fontWeight: 600
+                    }}
+                  >
                     {status.label}
                   </span>
                 </Table.Td>

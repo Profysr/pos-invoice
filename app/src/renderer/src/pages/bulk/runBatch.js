@@ -12,7 +12,9 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
   const packageWeight = [
     entry.weightLb && `${entry.weightLb} lb`,
     entry.weightOz && `${entry.weightOz} oz`
-  ].filter(Boolean).join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return {
     invoice: {
@@ -42,12 +44,14 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
       senderContact: entry.senderContact,
       insuranceLabel: ''
     },
-    items: [{
-      id: `${entry.invoiceNumber || invoiceId}-item-${index}`,
-      description: entry.service || 'Prepaid Mail',
-      quantityMilli: 1000,
-      unitPrice: price
-    }]
+    items: [
+      {
+        id: `${entry.invoiceNumber || invoiceId}-item-${index}`,
+        description: entry.service || 'Prepaid Mail',
+        quantityMilli: 1000,
+        unitPrice: price
+      }
+    ]
   }
 }
 
@@ -80,7 +84,8 @@ export async function runBatchPrint({ api, entries, onCancelled = () => false })
     if (onCancelled()) return { succeeded, failed, receiptIds, cancelled: true, batchId: null }
 
     const entry = entries[i]
-    const invoiceId = entry.invoiceNumber || `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const invoiceId =
+      entry.invoiceNumber || `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
     const payload = buildInvoicePayload({ entry, index: i, invoiceId })
 
     let result

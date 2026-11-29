@@ -1,7 +1,18 @@
 const REQUIRED_FIELDS = [
-  'invoiceNumber', 'date', 'time', 'trackingNumber', 'price', 'service',
-  'senderName', 'senderStreet', 'senderCity', 'senderState', 'senderZip',
-  'destCity', 'destState', 'destZip'
+  'invoiceNumber',
+  'date',
+  'time',
+  'trackingNumber',
+  'price',
+  'service',
+  'senderName',
+  'senderStreet',
+  'senderCity',
+  'senderState',
+  'senderZip',
+  'destCity',
+  'destState',
+  'destZip'
 ]
 
 const OPTIONAL_FIELDS = ['expectedDeliveryDate', 'weightLb', 'weightOz', 'senderContact']
@@ -64,7 +75,9 @@ export function validateCsvImport({ headers, rows }) {
     if (invoiceNumber) {
       if (seen.has(invoiceNumber)) {
         duplicate = true
-        errors.push(`Duplicate invoice number "${invoiceNumber}" (first seen at row ${seen.get(invoiceNumber)})`)
+        errors.push(
+          `Duplicate invoice number "${invoiceNumber}" (first seen at row ${seen.get(invoiceNumber)})`
+        )
       } else {
         seen.set(invoiceNumber, rowNumber)
       }

@@ -5,12 +5,21 @@ export function PrintProgress({ current, total, succeeded, failed, progress, sta
   return (
     <Stack gap="sm">
       <Group justify="space-between" wrap="nowrap">
-        <Text size="sm">Printing receipt {current} of {total}</Text>
-        <Text size="sm">{succeeded} succeeded • {failed} failed</Text>
+        <Text size="sm">
+          Printing receipt {current} of {total}
+        </Text>
+        <Text size="sm">
+          {succeeded} succeeded • {failed} failed
+        </Text>
       </Group>
       <Progress value={progress} />
       {status === 'printing' && (
-        <Button size="xs" color="red" onClick={onCancel} leftSection={<IconX size={14} stroke={1.5} />}>
+        <Button
+          size="xs"
+          color="red"
+          onClick={onCancel}
+          leftSection={<IconX size={14} stroke={1.5} />}
+        >
           Cancel
         </Button>
       )}
