@@ -129,3 +129,51 @@ export async function runBatchPrint({ api, entries, onCancelled = () => false })
 
   return { succeeded, failed, receiptIds, cancelled: false, batchId: batch.id, batchNumber }
 }
+
+/**
+ * Print already-saved receipts sequentially. Used after saveBatch + createBatch.
+ * Does not create a batch; caller is responsible for batch creation and finalization.
+ *
+ * Returns { succeeded, failed, cancelled }. `onProgress(current, total, succeeded, failed)`
+ * is called after each receipt so the UI can update a progress bar without rerendering
+ * unrelated sections.
+ */
+export async function printReceipts({
+  api,
+  entries,
+  invoiceIds,
+  onProgress,
+  onCancelled = () => false
+}) {
+  let succeeded = 0
+  let failed = 0
+
+  for (let i = 0; i < entries.length; i++) {
+    if (onCancelled()) return { succeeded, failed, cancelled: true }
+
+    const entry = entries[i]
+    const invoiceId = invoiceIds[i]
+    const payload = buildInvoicePayload({ entry, index: i, invoiceId })
+
+    let result
+    try {
+      result = await api.printInvoice(payload)
+    } catch {
+      failed++
+      if (onProgress) onProgress(i + 1, entries.length, succeeded, failed)
+      continue
+    }
+
+    if (!isPrintResult(result)) {
+      failed++
+    } else if (result.print.status === 'succeeded') {
+      succeeded++
+    } else {
+      failed++
+    }
+
+    if (onProgress) onProgress(i + 1, entries.length, succeeded, failed)
+  }
+
+  return { succeeded, failed, cancelled: false }
+}

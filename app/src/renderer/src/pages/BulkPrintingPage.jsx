@@ -1,7 +1,9 @@
-import { useCallback } from 'react'
-import { Button, Group, Input, Paper, Stack, Text } from '@mantine/core'
+import { useCallback, useEffect } from 'react'
+import { useForm } from '@mantine/form'
+import { Button, Group, Input, Modal, Paper, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconAlertCircle, IconCloudUpload, IconPrinter } from '@tabler/icons-react'
+import InvoiceForm from '../invoice/InvoiceForm.jsx'
 import { useBulkPrinting } from './bulk/useBulkPrinting.js'
 import { PreviewTable } from './bulk/PreviewTable.jsx'
 import { ValidationPanel } from './bulk/ValidationPanel.jsx'
@@ -17,6 +19,8 @@ export default function BulkPrintingPage() {
     selectedRowNumbers,
     selectedValidRows,
     canPrint,
+    // Edit side
+    editingRowNumber,
     // Printing side
     status,
     currentReceipt,
@@ -34,10 +38,15 @@ export default function BulkPrintingPage() {
     handleToggleRow,
     handleToggleAll,
     handleCancel,
-    handlePrintAll
+    handlePrintAll,
+    handleEditStart,
+    handleEditSave,
+    handleEditCancel
   } = useBulkPrinting(window.invoiceApi)
 
   const isPrinting = status === 'printing'
+
+  const editForm = useForm({ initialValues: {} })
 
   const handleRemoveFileWithReset = useCallback(
     (event) => {
@@ -77,6 +86,25 @@ export default function BulkPrintingPage() {
       })
     }
   }, [handlePrintAll, succeededCount, failedCount, batchId, batchNumber])
+
+  // The entry currently being edited via the invoice form modal.
+  const editingEntry = validation?.rows.find((r) => r.rowNumber === editingRowNumber)?.entry ?? null
+
+  // Keep the modal form in sync with the row being edited.
+  useEffect(() => {
+    if (editingEntry) {
+      editForm.setInitialValues(editingEntry)
+    }
+  }, [editingEntry, editForm])
+
+  const handleEditModalSave = useCallback(
+    (values) => {
+      if (!editingRowNumber) return
+      handleEditSave(editingRowNumber, values)
+      editForm.reset()
+    },
+    [editingRowNumber, handleEditSave, editForm]
+  )
 
   return (
     <Paper
@@ -150,6 +178,7 @@ export default function BulkPrintingPage() {
               rows={validation.rows}
               selected={selectedRowNumbers}
               onToggleRow={handleToggleRow}
+              onEditStart={handleEditStart}
             />
           </Stack>
         )}
@@ -186,6 +215,24 @@ export default function BulkPrintingPage() {
           </Paper>
         )}
       </Stack>
+
+      {/* Edit receipt modal: opens the invoice form for the selected CSV row. */}
+      <Modal
+        opened={Boolean(editingRowNumber && editingEntry)}
+        onClose={handleEditCancel}
+        title={`Edit Row ${editingRowNumber}`}
+        size="90vw"
+        centered
+      >
+        {editingEntry && (
+          <InvoiceForm
+            form={editForm}
+            title={`Edit receipt ${editingEntry.invoiceNumber || editingRowNumber}`}
+            onPrint={handleEditModalSave}
+            printing={false}
+          />
+        )}
+      </Modal>
     </Paper>
   )
 }

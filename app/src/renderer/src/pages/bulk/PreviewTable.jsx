@@ -1,7 +1,12 @@
 import { memo } from 'react'
-import { Checkbox, Paper, Table, Text } from '@mantine/core'
+import { Button, Checkbox, Paper, Table, Text } from '@mantine/core'
 
-export const PreviewTable = memo(function PreviewTable({ rows, selected, onToggleRow }) {
+export const PreviewTable = memo(function PreviewTable({
+  rows,
+  selected,
+  onToggleRow,
+  onEditStart
+}) {
   return (
     <Paper withBorder p="md" radius="sm" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
       <Text fw={600} size="sm" mb="sm">
@@ -17,12 +22,14 @@ export const PreviewTable = memo(function PreviewTable({ rows, selected, onToggl
             <Table.Th>Destination</Table.Th>
             <Table.Th style={{ textAlign: 'right' }}>Price</Table.Th>
             <Table.Th>Status</Table.Th>
+            <Table.Th style={{ width: 90 }}>Action</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {rows.map((result) => {
             const entry = result.entry
-            const isSelected = selected.has(result.rowNumber)
+            const rowNumber = result.rowNumber
+            const isSelected = selected.has(rowNumber)
             const destination = [entry.destCity, entry.destState, entry.destZip]
               .filter(Boolean)
               .join(', ')
@@ -30,11 +37,11 @@ export const PreviewTable = memo(function PreviewTable({ rows, selected, onToggl
               ? { label: 'Valid', color: 'green' }
               : { label: 'Invalid', color: 'red' }
             return (
-              <Table.Tr key={result.rowNumber}>
+              <Table.Tr key={rowNumber}>
                 <Table.Td>
                   <Checkbox
                     checked={isSelected}
-                    onChange={() => onToggleRow(result.rowNumber)}
+                    onChange={() => onToggleRow(rowNumber)}
                     disabled={!result.isValid}
                     size="xs"
                   />
@@ -53,6 +60,11 @@ export const PreviewTable = memo(function PreviewTable({ rows, selected, onToggl
                   >
                     {status.label}
                   </span>
+                </Table.Td>
+                <Table.Td>
+                  <Button size="xs" onClick={() => onEditStart(rowNumber)} disabled={!result.isValid}>
+                    Edit
+                  </Button>
                 </Table.Td>
               </Table.Tr>
             )

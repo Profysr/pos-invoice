@@ -36,6 +36,8 @@ function isValidTracking(value) {
   return TRACKING_PATTERN.test(text)
 }
 
+export { REQUIRED_FIELDS, requiredValue, isValidPrice, isValidTracking }
+
 const MAX_ROWS_PER_BATCH = 100
 
 // Validate the whole import. Returns { valid, errors, rows, truncated } where rows carries

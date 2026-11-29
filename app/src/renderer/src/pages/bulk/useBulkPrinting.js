@@ -1,6 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { parseCsv } from './csv.js'
-import { validateCsvImport, buildCsvTemplate } from './validation.js'
+import {
+  validateCsvImport,
+  buildCsvTemplate,
+  REQUIRED_FIELDS,
+  requiredValue,
+  isValidPrice,
+  isValidTracking
+} from './validation.js'
 import { runBatchPrint } from './runBatch.js'
 
 // Two grouped state objects:
@@ -13,6 +20,9 @@ export function useBulkPrinting() {
   const [parsed, setParsed] = useState({ headers: [], rows: [] })
   const [validation, setValidation] = useState(null) // null | { valid, errors, rows: [...] }
   const [selectedRowNumbers, setSelectedRowNumbers] = useState(new Set())
+
+  // --- Edit state: row being edited via the invoice form modal ---
+  const [editingRowNumber, setEditingRowNumber] = useState(null)
 
   // --- Printing lifecycle state ---
   const [status, setStatus] = useState('idle') // idle | printing | completed | failed | partially_failed
@@ -103,6 +113,48 @@ export function useBulkPrinting() {
     setSelectedRowNumbers(currentlyAll ? new Set() : allValid)
   }, [validRows, selectedRowNumbers])
 
+  const handleEditStart = useCallback((rowNumber) => {
+    const entry = validation.rows.find((r) => r.rowNumber === rowNumber)?.entry
+    if (!entry) return
+    setEditingRowNumber(rowNumber)
+  }, [validation])
+
+  const handleEditSave = useCallback(
+    (rowNumber, values) => {
+      setValidation((prev) => {
+        if (!prev) return prev
+        const row = prev.rows.find((r) => r.rowNumber === rowNumber)
+        if (!row) return prev
+        const updatedEntry = { ...row.entry, ...values }
+        // Re-validate this single row so validity reflects the edits.
+        const errors = []
+        REQUIRED_FIELDS.forEach((field) => {
+          if (!requiredValue(updatedEntry[field])) {
+            errors.push(`${field} is required`)
+          }
+        })
+        if (!isValidPrice(updatedEntry.price)) {
+          errors.push('Price must be a non-negative amount with up to two decimals')
+        }
+        if (!isValidTracking(updatedEntry.trackingNumber)) {
+          errors.push('Tracking number may only contain letters and digits')
+        }
+        const nextRows = prev.rows.map((r) =>
+          r.rowNumber === rowNumber
+            ? { ...r, entry: updatedEntry, errors, isValid: errors.length === 0 }
+            : r
+        )
+        return { ...prev, rows: nextRows }
+      })
+      setEditingRowNumber(null)
+    },
+    [validation]
+  )
+
+  const handleEditCancel = useCallback(() => {
+    setEditingRowNumber(null)
+  }, [])
+
   const handleCancel = useCallback(() => {
     cancelledRef.current = true
     setCsvFile(null)
@@ -185,6 +237,8 @@ export function useBulkPrinting() {
     selectedRowNumbers,
     selectedValidRows,
     canPrint,
+    // Edit side
+    editingRowNumber,
     // Printing side
     status,
     currentReceipt,
@@ -203,6 +257,9 @@ export function useBulkPrinting() {
     handleToggleAll,
     handleCancel,
     handlePrintAll,
+    handleEditStart,
+    handleEditSave,
+    handleEditCancel,
     setBatchNumber
   }
 }
