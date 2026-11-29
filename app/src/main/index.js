@@ -251,7 +251,10 @@ function registerIpcHandlers() {
     const saved = database.saveInvoice(payload.invoice, payload.items)
     database.setInvoicePrintStatus(saved.id, 'printing')
 
-    const printer = database.getPrinter('default')
+    // The renderer fetches the printer configuration once per batch and passes it
+    // along so we do not re-read SQLite on every receipt. Fall back to the stored
+    // printer for single-invoice callers that do not supply one.
+    const printer = payload.printer ?? database.getPrinter('default')
     if (!printer) {
       const message =
         'Receipt saved, but no printer is configured. Open Settings and choose a printer.'
