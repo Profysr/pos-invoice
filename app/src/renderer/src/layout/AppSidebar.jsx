@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { NavLink } from '@mantine/core'
-import { IconFileInvoice, IconHistory, IconSettings } from '@tabler/icons-react'
+import { IconFileInvoice, IconHistory, IconPrinter, IconSettings } from '@tabler/icons-react'
 
 const navItems = [
   { id: 'new-invoice', label: 'New Invoice', icon: IconFileInvoice },
   { id: 'history', label: 'Saved Invoices', icon: IconHistory },
+  { id: 'bulk-printing', label: 'Bulk Printing', icon: IconPrinter },
+  { id: 'print-history', label: 'Print History', icon: IconHistory },
   { id: 'settings', label: 'Settings', icon: IconSettings }
 ]
 

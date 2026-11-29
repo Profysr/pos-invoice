@@ -10,6 +10,15 @@ contextBridge.exposeInMainWorld('invoiceApi', {
   getInvoice: (id) => ipcRenderer.invoke('invoice:get', id),
   deleteInvoice: (id) => ipcRenderer.invoke('invoice:delete', id),
   printInvoice: (payload) => ipcRenderer.invoke('invoice:print', payload),
+  createBatch: (payload) => ipcRenderer.invoke('batch:create', payload),
+  listBatches: (options) => ipcRenderer.invoke('batch:list', options),
+  getBatch: (batchId) => ipcRenderer.invoke('batch:get', batchId),
+  updateBatchProgress: (payload) => ipcRenderer.invoke('batch:update-progress', payload),
+  generatePdf: (payload) => ipcRenderer.invoke('receipt:generate-pdf', payload),
+  downloadPdf: (payload) => ipcRenderer.invoke('batch:download-pdf', payload),
+  downloadZip: (payload) => ipcRenderer.invoke('batch:download-zip', payload),
+  reprintBatch: (batchId) => ipcRenderer.invoke('batch:reprint', batchId),
+  retryFailedBatch: (batchId) => ipcRenderer.invoke('batch:retry-failed', batchId),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   downloadAndInstallUpdate: () => ipcRenderer.invoke('updates:downloadInstall')
 })

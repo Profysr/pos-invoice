@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 4)
+  assert.equal(store.getVersion(), 5)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -147,9 +147,12 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
   assert.equal(store.listInvoices().rows.length, 1)
   assert.equal(store.getInvoice('invoice-1').items.length, 1)
 
-  assert.equal(store.deleteInvoice('invoice-1'), true)
-  assert.equal(store.getInvoice('invoice-1'), null)
-  assert.equal(store.listInvoices().rows.length, 0)
+  assert.throws(
+    () => store.deleteInvoice('invoice-1'),
+    /Invoice deletion is disabled/
+  )
+  assert.equal(store.getInvoice('invoice-1')?.id, 'invoice-1')
+  assert.equal(store.listInvoices().rows.length, 1)
 })
 
 test('paginates and searches saved invoices', (t) => {
@@ -325,7 +328,10 @@ test('generates unique invoice numbers and updates print status', (t) => {
   assert.equal(store.setInvoicePrintStatus('invoice-status', 'printing'), true)
   assert.equal(store.setInvoicePrintStatus('invoice-status', 'failed'), true)
 
-  store.deleteInvoice('invoice-status')
+  assert.throws(
+    () => store.deleteInvoice('invoice-status'),
+    /Invoice deletion is disabled/
+  )
   const afterDelete = store.nextInvoiceNumber()
   assert.notEqual(afterDelete, first)
   assert.notEqual(afterDelete, second)
@@ -368,7 +374,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   )
 })
 
-test('legacy system printer rows survive migration to version 4', (t) => {
+test('legacy system printer rows survive migration to version 5', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'invoice-generator-test-'))
   let store
   t.after(() => {
@@ -400,7 +406,7 @@ test('legacy system printer rows survive migration to version 4', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 4, 'database migrated to version 4')
+  assert.equal(store.getVersion(), 5, 'database migrated to version 5')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')
