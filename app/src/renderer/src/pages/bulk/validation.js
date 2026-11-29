@@ -36,23 +36,34 @@ function isValidTracking(value) {
   return TRACKING_PATTERN.test(text)
 }
 
-// Validate the whole import. Returns { valid, errors, rows } where rows carries
+const MAX_ROWS_PER_BATCH = 100
+
+// Validate the whole import. Returns { valid, errors, rows, truncated } where rows carries
 // validation state per CSV row: { rowNumber, entry, errors, isValid, duplicate }.
 // Duplicate detection is purely within this CSV (no DB), per user request.
-export function validateCsvImport({ headers, rows }) {
+export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH }) {
   const missing = REQUIRED_FIELDS.filter((field) => !headers.includes(field))
   if (missing.length > 0) {
     return {
       valid: false,
       errors: [`Missing required columns: ${missing.join(', ')}`],
-      rows: []
+      rows: [],
+      truncated: false
     }
+  }
+
+  // Enforce a per-batch row cap so very large files don't block the UI.
+  let truncated = false
+  let limitedRows = rows
+  if (rows.length > maxRows) {
+    truncated = true
+    limitedRows = rows.slice(0, maxRows)
   }
 
   const seen = new Map() // invoiceNumber -> first rowNumber
   const results = []
 
-  rows.forEach((row, index) => {
+  limitedRows.forEach((row, index) => {
     const rowNumber = index + 2 // header is row 1
     const errors = []
 
@@ -93,10 +104,19 @@ export function validateCsvImport({ headers, rows }) {
   })
 
   const hasErrors = results.some((r) => !r.isValid)
+  const warnings = []
+  if (truncated) {
+    warnings.push(
+      `File has ${rows.length} entries; only the first ${maxRows} are kept for this batch.`
+    )
+  }
+
   return {
     valid: !hasErrors,
     errors: [],
-    rows: results
+    warnings,
+    rows: results,
+    truncated
   }
 }
 

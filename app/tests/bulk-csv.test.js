@@ -288,3 +288,48 @@ test('validateCsvImport: zero rows with valid headers returns no row errors', ()
   strictEqual(result.valid, true)
   deepStrictEqual(result.rows, [])
 })
+
+test('validateCsvImport: truncates rows beyond maxRows and warns', () => {
+  const base = {
+    date: '2026-01-01',
+    time: '10:00',
+    trackingNumber: 'T1',
+    price: '10.00',
+    service: 'Prepaid Mail',
+    senderName: 'S',
+    senderStreet: 'St',
+    senderCity: 'C',
+    senderState: 'ST',
+    senderZip: '1',
+    destCity: 'DC',
+    destState: 'DS',
+    destZip: '2'
+  }
+  const rows = []
+  for (let i = 1; i <= 103; i++) {
+    rows.push({ ...base, invoiceNumber: `INV-${i}` })
+  }
+  const result = validateCsvImport({
+    headers: [
+      'invoiceNumber',
+      'date',
+      'time',
+      'trackingNumber',
+      'price',
+      'service',
+      'senderName',
+      'senderStreet',
+      'senderCity',
+      'senderState',
+      'senderZip',
+      'destCity',
+      'destState',
+      'destZip'
+    ],
+    rows,
+    maxRows: 100
+  })
+  strictEqual(result.truncated, true)
+  strictEqual(result.rows.length, 100)
+  ok(result.warnings.some((w) => w.includes('only the first 100 are kept')))
+})

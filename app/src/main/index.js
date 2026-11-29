@@ -321,6 +321,15 @@ function registerIpcHandlers() {
     }
   })
 
+  // Save an invoice without printing. Used by bulk printing so receipts can be
+  // stored first, edited if needed, and printed later (including crash recovery).
+  ipcMain.handle('invoice:save', async (_event, payload) => {
+    const saved = database.saveInvoice(payload.invoice, payload.items)
+    return {
+      invoice: database.getInvoice(saved.id)
+    }
+  })
+
   ipcMain.handle('batch:create', async (_event, payload) => {
     const { batchNumber, receiptIds } = payload
     return database.createBatch(batchNumber, receiptIds)

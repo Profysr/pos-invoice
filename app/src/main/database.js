@@ -993,10 +993,13 @@ export function createDatabaseStore(databasePath) {
       const links = database
         .prepare('SELECT * FROM batch_receipts WHERE batch_id = ? ORDER BY sequence_number ASC')
         .all(id)
-      const receiptIds = links.map((link) => link.receipt_id)
-      const receipts = receiptIds.map((receiptId) => {
-        const row = database.prepare('SELECT * FROM invoices WHERE id = ?').get(receiptId)
-        return row ? mapInvoice(row) : null
+      const receipts = links.map((link) => {
+        const row = database.prepare('SELECT * FROM invoices WHERE id = ?').get(link.receipt_id)
+        if (!row) return null
+        return {
+          ...mapInvoice(row),
+          printStatus: link.print_status
+        }
       }).filter(Boolean)
       return {
         id: batch.id,

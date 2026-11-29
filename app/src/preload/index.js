@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('invoiceApi', {
   getInvoice: (id) => ipcRenderer.invoke('invoice:get', id),
   deleteInvoice: (id) => ipcRenderer.invoke('invoice:delete', id),
   printInvoice: (payload) => ipcRenderer.invoke('invoice:print', payload),
+  saveInvoice: (payload) => ipcRenderer.invoke('invoice:save', payload),
   createBatch: (payload) => ipcRenderer.invoke('batch:create', payload),
   listBatches: (options) => ipcRenderer.invoke('batch:list', options),
   getBatch: (batchId) => ipcRenderer.invoke('batch:get', batchId),
