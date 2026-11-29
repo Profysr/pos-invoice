@@ -12,7 +12,7 @@ import { useForm } from '@mantine/form'
 
 /**
  * Printer settings for the MVP: LAN TCP printing only, 80 mm paper only.
- * USB, 58 mm, and company settings are out of scope for the MVP.
+ * USB and company settings are out of scope for the MVP.
  */
 function PrinterSettingsSection({
   initialData,
