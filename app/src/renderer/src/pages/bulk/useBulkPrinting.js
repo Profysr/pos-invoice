@@ -1,0 +1,197 @@
+import { useCallback, useState } from 'react'
+import { parseCsv } from './csv.js'
+import { validateCsvImport, buildCsvTemplate } from './validation.js'
+
+// Two grouped state objects:
+//   csv: file selection, parsing, validation, per-row selection
+//   print: printing lifecycle (status, current/total, succeeded/failed)
+export function useBulkPrinting() {
+  // --- CSV / validation state ---
+  const [csvFile, setCsvFile] = useState(null)
+  const [fileName, setFileName] = useState('')
+  const [parsed, setParsed] = useState({ headers: [], rows: [] })
+  const [validation, setValidation] = useState(null) // null | { valid, errors, rows: [...] }
+  const [selectedRowNumbers, setSelectedRowNumbers] = useState(new Set())
+
+  // --- Printing lifecycle state ---
+  const [status, setStatus] = useState('idle') // idle | printing | completed | failed | partially_failed
+  const [currentReceipt, setCurrentReceipt] = useState(0)
+  const [totalReceipts, setTotalReceipts] = useState(0)
+  const [succeededCount, setSucceededCount] = useState(0)
+  const [failedCount, setFailedCount] = useState(0)
+  const [batchId, setBatchId] = useState(null)
+  const [batchNumber, setBatchNumber] = useState('')
+
+  const validRows = validation ? validation.rows.filter((r) => r.isValid) : []
+  const selectedValidRows = validRows.filter((r) => selectedRowNumbers.has(r.rowNumber))
+  const canPrint = selectedValidRows.length > 0 && status === 'idle'
+  const progress = totalReceipts > 0 ? Math.round((currentReceipt / totalReceipts) * 100) : 0
+
+  const handleTemplateDownload = useCallback(() => {
+    const content = buildCsvTemplate()
+    const blob = new Blob([content], { type: 'text/csv' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'batch-print-template.csv'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  }, [])
+
+  const handleFileChange = useCallback((event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setCsvFile(file)
+    setFileName(file.name)
+    setParsed({ headers: [], rows: [] })
+    setValidation(null)
+    setSelectedRowNumbers(new Set())
+  }, [])
+
+  const processFile = useCallback(async (file) => {
+    const text = await file.text()
+    const parsedResult = parseCsv(text)
+    setParsed(parsedResult)
+
+    const validationResult = validateCsvImport(parsedResult)
+    setValidation(validationResult)
+
+    if (validationResult.valid) {
+      const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
+      setSelectedRowNumbers(allRowNumbers)
+    } else {
+      setSelectedRowNumbers(new Set())
+    }
+  }, [])
+
+  const handleDrop = useCallback((event) => {
+    event.preventDefault()
+    const file = event.dataTransfer.files?.[0]
+    if (!file) return
+    setCsvFile(file)
+    setFileName(file.name)
+    processFile(file)
+  }, [processFile])
+
+  const handleRemoveFile = useCallback(() => {
+    setCsvFile(null)
+    setFileName('')
+    setParsed({ headers: [], rows: [] })
+    setValidation(null)
+    setSelectedRowNumbers(new Set())
+    // Reset the file input so re-picking the same file fires onChange again.
+    const input = event?.currentTarget?.querySelector?.('input[type="file"]')
+    if (input) input.value = ''
+  }, [])
+
+  const handleToggleRow = useCallback((rowNumber) => {
+    setSelectedRowNumbers((prev) => {
+      const next = new Set(prev)
+      if (next.has(rowNumber)) next.delete(rowNumber)
+      else next.add(rowNumber)
+      return next
+    })
+  }, [])
+
+  const handleToggleAll = useCallback(() => {
+    const allValid = new Set(validRows.map((r) => r.rowNumber))
+    const currentlyAll = validRows.every((r) => selectedRowNumbers.has(r.rowNumber))
+    setSelectedRowNumbers(currentlyAll ? new Set() : allValid)
+  }, [validRows, selectedRowNumbers])
+
+  const handleCancel = useCallback(() => {
+    setCsvFile(null)
+    setFileName('')
+    setParsed({ headers: [], rows: [] })
+    setValidation(null)
+    setSelectedRowNumbers(new Set())
+    setStatus('idle')
+    setCurrentReceipt(0)
+    setTotalReceipts(0)
+    setSucceededCount(0)
+    setFailedCount(0)
+    setBatchId(null)
+    setBatchNumber('')
+  }, [])
+
+  const handlePrintAll = useCallback(async (api) => {
+    if (!canPrint) return
+
+    setStatus('printing')
+    setCurrentReceipt(0)
+    setTotalReceipts(selectedValidRows.length)
+    setSucceededCount(0)
+    setFailedCount(0)
+    setBatchNumber('')
+    setBatchId(null)
+
+    let cancelled = false
+    try {
+      const printer = await api.getPrinter()
+      if (!printer) {
+        setStatus('idle')
+        return { error: 'No printer configured. Open Settings and configure a printer before bulk printing.' }
+      }
+
+      const entries = selectedValidRows.map((r) => r.entry)
+      const result = await runBatchPrint({
+        api,
+        entries,
+        onCancelled: () => cancelled
+      })
+
+      cancelled = result.cancelled
+      setBatchId(result.batchId)
+      setBatchNumber(result.batchNumber || '')
+      setCurrentReceipt(result.receiptIds.length)
+      setSucceededCount(result.succeeded)
+      setFailedCount(result.failed)
+
+      const statusResult =
+        result.failed === 0
+          ? 'completed'
+          : result.succeeded === 0
+            ? 'failed'
+            : 'partially_failed'
+      setStatus(statusResult)
+      return { cancelled }
+    } catch (error) {
+      setStatus('idle')
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+  }, [canPrint, selectedValidRows])
+
+  return {
+    // CSV side
+    csvFile,
+    fileName,
+    parsed,
+    validation,
+    validRows,
+    invalidRows: validation ? validation.rows.filter((r) => !r.isValid) : [],
+    selectedRowNumbers,
+    selectedValidRows,
+    canPrint,
+    // Printing side
+    status,
+    currentReceipt,
+    totalReceipts,
+    succeededCount,
+    failedCount,
+    progress,
+    batchId,
+    batchNumber,
+    // Actions
+    handleTemplateDownload,
+    handleFileChange,
+    handleDrop,
+    handleRemoveFile,
+    handleToggleRow,
+    handleToggleAll,
+    handleCancel,
+    handlePrintAll,
+    setBatchNumber
+  }
+}

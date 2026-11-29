@@ -122,5 +122,5 @@ export async function runBatchPrint({ api, entries, onCancelled = () => false })
     failedPrints: failed
   })
 
-  return { succeeded, failed, receiptIds, cancelled: false, batchId: batch.id }
+  return { succeeded, failed, receiptIds, cancelled: false, batchId: batch.id, batchNumber }
 }
