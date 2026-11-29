@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { parseCsv } from './csv.js'
 import { validateCsvImport, buildCsvTemplate } from './validation.js'
 
@@ -21,6 +21,7 @@ export function useBulkPrinting() {
   const [failedCount, setFailedCount] = useState(0)
   const [batchId, setBatchId] = useState(null)
   const [batchNumber, setBatchNumber] = useState('')
+  const cancelledRef = useRef(false)
 
   const validRows = validation ? validation.rows.filter((r) => r.isValid) : []
   const selectedValidRows = validRows.filter((r) => selectedRowNumbers.has(r.rowNumber))
@@ -81,9 +82,6 @@ export function useBulkPrinting() {
     setParsed({ headers: [], rows: [] })
     setValidation(null)
     setSelectedRowNumbers(new Set())
-    // Reset the file input so re-picking the same file fires onChange again.
-    const input = event?.currentTarget?.querySelector?.('input[type="file"]')
-    if (input) input.value = ''
   }, [])
 
   const handleToggleRow = useCallback((rowNumber) => {
@@ -102,6 +100,7 @@ export function useBulkPrinting() {
   }, [validRows, selectedRowNumbers])
 
   const handleCancel = useCallback(() => {
+    cancelledRef.current = true
     setCsvFile(null)
     setFileName('')
     setParsed({ headers: [], rows: [] })
@@ -126,6 +125,7 @@ export function useBulkPrinting() {
     setFailedCount(0)
     setBatchNumber('')
     setBatchId(null)
+    cancelledRef.current = false
 
     let cancelled = false
     try {
@@ -139,23 +139,24 @@ export function useBulkPrinting() {
       const result = await runBatchPrint({
         api,
         entries,
-        onCancelled: () => cancelled
+        onCancelled: () => cancelledRef.current
       })
-
       cancelled = result.cancelled
-      setBatchId(result.batchId)
-      setBatchNumber(result.batchNumber || '')
-      setCurrentReceipt(result.receiptIds.length)
-      setSucceededCount(result.succeeded)
-      setFailedCount(result.failed)
+      if (!cancelled) {
+        setBatchId(result.batchId)
+        setBatchNumber(result.batchNumber || '')
+        setCurrentReceipt(result.receiptIds.length)
+        setSucceededCount(result.succeeded)
+        setFailedCount(result.failed)
 
-      const statusResult =
-        result.failed === 0
-          ? 'completed'
-          : result.succeeded === 0
-            ? 'failed'
-            : 'partially_failed'
-      setStatus(statusResult)
+        const statusResult =
+          result.failed === 0
+            ? 'completed'
+            : result.succeeded === 0
+              ? 'failed'
+              : 'partially_failed'
+        setStatus(statusResult)
+      }
       return { cancelled }
     } catch (error) {
       setStatus('idle')
