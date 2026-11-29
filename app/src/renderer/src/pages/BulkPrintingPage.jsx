@@ -46,8 +46,7 @@ export default function BulkPrintingPage() {
 
   const isPrinting = status === 'printing'
 
-  const editForm = useForm({ initialValues: {} })
-
+  const editForm = useForm()
   const handleRemoveFileWithReset = useCallback(
     (event) => {
       handleRemoveFile()
@@ -97,14 +96,14 @@ export default function BulkPrintingPage() {
     }
   }, [editingEntry, editForm])
 
-  const handleEditModalSave = useCallback(
-    (values) => {
-      if (!editingRowNumber) return
-      handleEditSave(editingRowNumber, values)
-      editForm.reset()
-    },
-    [editingRowNumber, handleEditSave, editForm]
-  )
+  const handleEditModalSave = useCallback(() => {
+    if (!editingRowNumber) return
+    const formValidation = editForm.validate()
+    if (formValidation.hasErrors) return
+    const values = editForm.getValues()
+    handleEditSave(editingRowNumber, values)
+    editForm.reset()
+  }, [editingRowNumber, handleEditSave, editForm])
 
   return (
     <Paper
