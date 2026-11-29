@@ -29,8 +29,8 @@ import {
   makeReceiptData,
   normalizeShippingReceiptDraft,
   storedShippingReceiptToDraft
-} from '../../../shared/invoice.js'
-import ReceiptPreview from '../invoice/ReceiptPreview.jsx'
+} from '../../../../shared/invoice.js'
+import ReceiptPreview from '../../invoice/ReceiptPreview.jsx'
 import './SavedInvoicesPage.css'
 
 const ROWS_PER_PAGE_DEFAULT = 15

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { join, tmpdir } from 'node:path'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { promises as fs, createWriteStream } from 'node:fs'
 import archiver from 'archiver'
 import updater from 'electron-updater'

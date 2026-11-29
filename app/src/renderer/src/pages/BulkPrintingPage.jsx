@@ -3,7 +3,6 @@ import {
   Button,
   Group,
   Input,
-  Modal,
   Paper,
   Progress,
   Stack,
@@ -87,7 +86,6 @@ function BulkPrintingPage() {
   const [currentReceipt, setCurrentReceipt] = useState(0)
   const [successCount, setSuccessCount] = useState(0)
   const [failedCount, setFailedCount] = useState(0)
-  const [batchId, setBatchId] = useState(null)
   const [batchNumber, setBatchNumber] = useState('')
 
   const validCount = validationResults.filter((r) => r.isValid).length
@@ -113,14 +111,6 @@ function BulkPrintingPage() {
     setCsvFile(file)
   }, [])
 
-  const handleDrop = useCallback((event) => {
-    event.preventDefault()
-    const file = event.dataTransfer.files?.[0]
-    if (!file) return
-    setCsvFile(file)
-    processFile(file)
-  }, [processFile])
-
   const processFile = useCallback(async (file) => {
     const text = await file.text()
     const { headers, rows } = parseCsv(text)
@@ -139,6 +129,14 @@ function BulkPrintingPage() {
     setEntries(rows)
     setValidationResults(results)
   }, [])
+
+  const handleDrop = useCallback((event) => {
+    event.preventDefault()
+    const file = event.dataTransfer.files?.[0]
+    if (!file) return
+    setCsvFile(file)
+    processFile(file)
+  }, [processFile])
 
   const handlePrintAll = useCallback(async () => {
     const validEntries = validationResults.filter((r) => r.isValid)
@@ -236,8 +234,10 @@ function BulkPrintingPage() {
 
     // Create batch record linking all invoices
     try {
-      const batch = await window.invoiceApi.createBatch(batchNumber, savedInvoiceIds)
-      setBatchId(batch.id)
+      const batch = await window.invoiceApi.createBatch({
+        batchNumber,
+        receiptIds: savedInvoiceIds
+      })
       const status = localFailed === 0 ? 'completed' : localSuccess === 0 ? 'failed' : 'partially_failed'
       await window.invoiceApi.updateBatchProgress({
         batchId: batch.id,
@@ -269,7 +269,6 @@ function BulkPrintingPage() {
     setCurrentReceipt(0)
     setSuccessCount(0)
     setFailedCount(0)
-    setBatchId(null)
     setBatchNumber('')
   }, [])
 

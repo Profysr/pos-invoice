@@ -955,15 +955,20 @@ export function createDatabaseStore(databasePath) {
       })
     },
 
-    listBatches({ page = 1, pageSize = 15 } = {}) {
+    listBatches({ page = 1, pageSize = 15, search = '' } = {}) {
       const limit = Math.min(Math.max(Number(pageSize) || 15, 1), 100)
       const offset = (Math.max(Number(page) || 1, 1) - 1) * limit
+      const query = String(search ?? '').trim()
+      const filter = query ? 'WHERE instr(lower(batch_number), lower(?)) > 0' : ''
+      const params = query ? [query] : []
       const total = database
-        .prepare('SELECT COUNT(*) AS count FROM print_batches')
-        .get().count
+        .prepare(`SELECT COUNT(*) AS count FROM print_batches ${filter}`)
+        .get(...params).count
       const rows = database
-        .prepare('SELECT * FROM print_batches ORDER BY created_at DESC LIMIT ? OFFSET ?')
-        .all(limit, offset)
+        .prepare(
+          `SELECT * FROM print_batches ${filter} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+        )
+        .all(...params, limit, offset)
       return {
         rows: rows.map((row) => ({
           id: row.id,

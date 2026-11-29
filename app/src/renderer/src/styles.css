@@ -72,6 +72,49 @@ body {
 }
 
 /* Settings modal: side-nav layout inside the single modal. */
+.settings-modal-layout {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 20px;
+  min-height: 280px;
+}
+
+.settings-side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid var(--mantine-color-default-border);
+  padding-right: 12px;
+}
+
+.settings-section-area {
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.settings-modal-body {
+  padding-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .settings-modal-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .settings-side-nav {
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--mantine-color-default-border);
+    padding-right: 0;
+    padding-bottom: 10px;
+  }
+
+  .settings-side-nav > * {
+    flex: 1;
+  }
+}
+
 .settings-modal-body {
   padding: 0 !important;
 }

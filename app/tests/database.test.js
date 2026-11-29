@@ -197,6 +197,55 @@ test('paginates and searches saved invoices', (t) => {
   assert.equal(byTracking.rows[0].invoiceNumber, 'INV-004')
 })
 
+test('paginates and searches print batches', (t) => {
+  const { store } = createTestStore(t)
+  for (let index = 1; index <= 3; index += 1) {
+    store.saveInvoice(
+      {
+        id: `invoice-${index}`,
+        invoiceNumber: `INV-00${index}`,
+        invoiceDate: '2026-11-17',
+        invoiceTime: '10:30',
+        currency: 'USD'
+      },
+      [
+        {
+          id: `item-${index}`,
+          description: 'Delivery service',
+          quantityMilli: 1000,
+          unitPrice: 1000
+        }
+      ]
+    )
+  }
+
+  const first = store.createBatch('BATCH-001', ['invoice-1', 'invoice-2'])
+  store.createBatch('BATCH-002', ['invoice-3'])
+  store.createBatch('BATCH-003', ['invoice-1'])
+
+  const firstPage = store.listBatches({ page: 1, pageSize: 2 })
+  assert.equal(firstPage.total, 3)
+  assert.equal(firstPage.rows.length, 2)
+
+  const secondPage = store.listBatches({ page: 2, pageSize: 2 })
+  assert.equal(secondPage.rows.length, 1)
+
+  // Pages must not repeat or drop batches that share a creation timestamp.
+  const pagedIds = [...firstPage.rows, ...secondPage.rows].map((row) => row.id)
+  assert.equal(new Set(pagedIds).size, 3)
+
+  const matching = store.listBatches({ search: 'batch-002' })
+  assert.equal(matching.total, 1)
+  assert.equal(matching.rows[0].batchNumber, 'BATCH-002')
+
+  assert.equal(store.listBatches({ search: 'missing' }).total, 0)
+
+  const batch = store.getBatch(first.id)
+  assert.equal(batch.totalReceipts, 2)
+  assert.equal(batch.receipts.length, 2)
+  assert.equal(batch.receipts[0].invoiceNumber, 'INV-001')
+})
+
 test('enforces invoice-number uniqueness and records print history', (t) => {
   const { store } = createTestStore(t)
   const invoice = {

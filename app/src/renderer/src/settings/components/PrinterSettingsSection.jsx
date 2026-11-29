@@ -1,27 +1,12 @@
-import {
-  Box,
-  Button,
-  Divider,
-  Group,
-  NumberInput,
-  Stack,
-  Text,
-  TextInput
-} from '@mantine/core'
+import { Box, Button, Divider, Group, NumberInput, Stack, Text, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { PRINT_CONFIG } from '../../../shared/paper.js'
+import { PRINT_CONFIG } from '../../../../shared/paper.js'
 
 /**
  * Printer settings for the MVP: LAN TCP printing only, 80 mm paper only.
  * USB and company settings are out of scope for the MVP.
  */
-function PrinterSettingsSection({
-  initialData,
-  onSave,
-  onTest,
-  saving = false,
-  testing = false
-}) {
+function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, testing = false }) {
   const form = useForm({
     mode: 'uncontrolled',
     initialValues: {
@@ -104,7 +89,7 @@ function PrinterSettingsSection({
         <Text size="xs" c="dimmed">
           Tests the values above, including unsaved changes. Save them before printing receipts.
         </Text>
-        <Group justify='flex-end'>
+        <Group justify="flex-end">
           <Button
             type="button"
             variant="default"
