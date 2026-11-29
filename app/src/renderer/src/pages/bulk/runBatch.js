@@ -1,0 +1,126 @@
+const DEFAULT_BATCH_NUMBER_PREFIX = 'BATCH'
+
+export function makeBatchNumber() {
+  const suffix = Date.now().toString().slice(-6)
+  return `${DEFAULT_BATCH_NUMBER_PREFIX}-${suffix}`
+}
+
+// Print invoice payload construction, extracted from UI logic.
+// Fields map 1:1 to the database saveInvoice shape; optional fields default to ''.
+export function buildInvoicePayload({ entry, index, invoiceId }) {
+  const price = Math.round((Number(entry.price) || 0) * 100)
+  const packageWeight = [
+    entry.weightLb && `${entry.weightLb} lb`,
+    entry.weightOz && `${entry.weightOz} oz`
+  ].filter(Boolean).join(' ')
+
+  return {
+    invoice: {
+      id: invoiceId,
+      invoiceNumber: entry.invoiceNumber,
+      invoiceDate: entry.date,
+      invoiceTime: entry.time,
+      customerName: '',
+      customerPhone: '',
+      customerEmail: '',
+      customerAddress: '',
+      currency: 'USD',
+      insurance: 0,
+      shippingService: entry.service || 'Prepaid Mail',
+      destinationCity: entry.destCity,
+      destinationState: entry.destState,
+      destinationZip: entry.destZip,
+      packageWeight,
+      expectedDeliveryDate: entry.expectedDeliveryDate || '',
+      trackingNumber: entry.trackingNumber,
+      notes: '',
+      senderName: entry.senderName,
+      senderStreet: entry.senderStreet,
+      senderCity: entry.senderCity,
+      senderState: entry.senderState,
+      senderZip: entry.senderZip,
+      senderContact: entry.senderContact,
+      insuranceLabel: ''
+    },
+    items: [{
+      id: `${entry.invoiceNumber || invoiceId}-item-${index}`,
+      description: entry.service || 'Prepaid Mail',
+      quantityMilli: 1000,
+      unitPrice: price
+    }]
+  }
+}
+
+// Validate an IPC response shape before touching nested properties.
+function isPrintResult(result) {
+  return result && result.print && typeof result.print.status === 'string' && result.invoice
+}
+
+/**
+ * Pure batch runner: no React, no UI.
+ *
+ * Execution order (FK-safe: receipt_id -> invoices.id requires invoices to exist
+ * before batch_receipts links can be created):
+ *   1. printInvoice each entry (saves invoice + prints), collecting ids + results
+ *   2. createBatch once with all ids (batch_receipts links created here)
+ *   3. updateBatchProgress once to finalize batch status
+ *
+ * Returns { succeeded, failed, receiptIds, cancelled, batchId }.
+ * `api` must implement printInvoice(payload), createBatch({batchNumber, receiptIds}),
+ * updateBatchProgress({batchId, status, successfulPrints, failedPrints}).
+ * `onCancelled` is a cooperative flag the runner checks between receipts.
+ */
+export async function runBatchPrint({ api, entries, onCancelled = () => false }) {
+  const receiptIds = []
+  let succeeded = 0
+  let failed = 0
+
+  // 1. Save + print each invoice sequentially (printInvoice saves + prints atomically).
+  for (let i = 0; i < entries.length; i++) {
+    if (onCancelled()) return { succeeded, failed, receiptIds, cancelled: true, batchId: null }
+
+    const entry = entries[i]
+    const invoiceId = entry.invoiceNumber || `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const payload = buildInvoicePayload({ entry, index: i, invoiceId })
+
+    let result
+    try {
+      result = await api.printInvoice(payload)
+    } catch {
+      failed++
+      continue
+    }
+
+    if (!isPrintResult(result)) {
+      failed++
+      continue
+    }
+
+    receiptIds.push(result.invoice.id)
+    if (result.print.status === 'succeeded') {
+      succeeded++
+    } else {
+      failed++
+    }
+  }
+
+  if (receiptIds.length === 0) {
+    return { succeeded: 0, failed, receiptIds, cancelled: false, batchId: null }
+  }
+
+  // 2. Create batch record once, after all invoices exist.
+  const batchNumber = makeBatchNumber()
+  const batch = await api.createBatch({ batchNumber, receiptIds })
+  if (!batch || !batch.id) throw new Error('Batch record was not created')
+
+  // 3. Finalize batch status once.
+  const status = failed === 0 ? 'completed' : succeeded === 0 ? 'failed' : 'partially_failed'
+  await api.updateBatchProgress({
+    batchId: batch.id,
+    status,
+    successfulPrints: succeeded,
+    failedPrints: failed
+  })
+
+  return { succeeded, failed, receiptIds, cancelled: false, batchId: batch.id }
+}
