@@ -178,12 +178,3 @@ export const BULK_TEMPLATE_COLUMNS = [
 export const BULK_TEMPLATE_HEADERS = BULK_TEMPLATE_COLUMNS.map((column) => column.header)
 
 export const REQUIRED_FIELDS = BULK_TEMPLATE_COLUMNS.filter((c) => c.required).map((c) => c.header)
-
-export const OPTIONAL_FIELDS = BULK_TEMPLATE_COLUMNS.filter((c) => !c.required).map(
-  (c) => c.header
-)
-
-// Older CSV exports shipped weightLb / weightOz and a required invoiceNumber.
-// They still import: the extra columns are ignored and invoiceNumber is now
-// optional (the app generates one when it is blank).
-export const LEGACY_OPTIONAL_FIELDS = ['invoiceNumber', 'weightLb', 'weightOz']

@@ -8,7 +8,7 @@ import {
   parseWeight,
   formatWeight
 } from '../src/renderer/src/pages/bulk/validation.js'
-import { BULK_TEMPLATE_HEADERS, REQUIRED_FIELDS } from '../src/shared/bulk-template.js'
+import { BULK_TEMPLATE_HEADERS } from '../src/shared/bulk-template.js'
 
 const VALID_ROW = {
   date: '2026-01-01',
@@ -168,7 +168,7 @@ test('validateCsvImport: flags a bad weight', () => {
   ok(result.rows[0].errors.some((e) => e.includes('Weight must look like')))
 })
 
-test('validateCsvImport: flags duplicate invoice numbers within the file', () => {
+test('validateCsvImport: an invoiceNumber column is ignored (the app generates it)', () => {
   const result = validateCsvImport({
     headers: BULK_TEMPLATE_HEADERS,
     rows: [
@@ -176,9 +176,8 @@ test('validateCsvImport: flags duplicate invoice numbers within the file', () =>
       { ...VALID_ROW, invoiceNumber: 'INV-1' }
     ]
   })
-  strictEqual(result.rows[0].duplicate, false)
-  strictEqual(result.rows[1].duplicate, true)
-  ok(result.rows[1].errors.some((e) => e.includes('Duplicate')))
+  strictEqual(result.rows[0].isValid, true)
+  strictEqual(result.rows[1].isValid, true)
 })
 
 test('validateCsvImport: valid import returns all rows valid', () => {
@@ -203,7 +202,7 @@ test('validateCsvImport: zero rows with valid headers returns no row errors', ()
 test('validateCsvImport: truncates rows beyond maxRows and warns', () => {
   const rows = []
   for (let i = 1; i <= 103; i++) {
-    rows.push({ ...VALID_ROW, invoiceNumber: `INV-${i}` })
+    rows.push({ ...VALID_ROW, trackingNumber: `T${i}` })
   }
   const result = validateCsvImport({
     headers: BULK_TEMPLATE_HEADERS,
@@ -213,16 +212,6 @@ test('validateCsvImport: truncates rows beyond maxRows and warns', () => {
   strictEqual(result.truncated, true)
   strictEqual(result.rows.length, 100)
   ok(result.warnings.some((w) => w.includes('only the first 100 are kept')))
-})
-
-test('validateCsvImport: legacy files with weightLb / weightOz still import', () => {
-  const legacyHeaders = REQUIRED_FIELDS.concat(['weightLb', 'weightOz'])
-  const result = validateCsvImport({
-    headers: legacyHeaders,
-    rows: [{ ...VALID_ROW, weightLb: '14', weightOz: '6' }]
-  })
-  strictEqual(result.rows[0].isValid, true)
-  strictEqual(result.rows[0].entry.weight, '14 lb 6 oz')
 })
 
 test('normalizeEntry: empty date and time default to today and now', () => {

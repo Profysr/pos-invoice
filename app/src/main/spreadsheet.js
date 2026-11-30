@@ -97,10 +97,25 @@ function buildInstructionsSheet(workbook) {
     ]),
     [],
     ['Reference number', 'No', 'Not a column — the app generates it (INV-2026-0001).', ''],
-    ['Date / time', 'Yes', 'Pre-filled with today and the current time. Leave empty to use today / now.', ''],
+    [
+      'Date / time',
+      'Yes',
+      'Pre-filled with today and the current time. Leave empty to use today / now.',
+      ''
+    ],
     ['Weight', 'No', 'One column for both units, e.g. "14 lb 6 oz".', ''],
-    ['States', 'Yes', 'Use the dropdown (2-letter code). Full names like "Texas" are also accepted.', ''],
-    ['ZIP / tracking', 'Yes', 'Cells are pre-formatted as text so leading zeros and long numbers survive.', '']
+    [
+      'States',
+      'Yes',
+      'Use the dropdown (2-letter code). Full names like "Texas" are also accepted.',
+      ''
+    ],
+    [
+      'ZIP / tracking',
+      'Yes',
+      'Cells are pre-formatted as text so leading zeros and long numbers survive.',
+      ''
+    ]
   ]
 
   guide.forEach((values, rowIndex) => {

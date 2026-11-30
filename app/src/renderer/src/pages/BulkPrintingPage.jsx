@@ -352,7 +352,7 @@ export default function BulkPrintingPage() {
         {editingEntry && (
           <InvoiceForm
             form={editForm}
-            title={`Edit receipt ${editingEntry.invoiceNumber || editingRowNumber}`}
+            title={`Edit receipt ${editingEntry.trackingNumber || editingRowNumber}`}
             onPrint={handleEditModalSave}
             printing={false}
           />

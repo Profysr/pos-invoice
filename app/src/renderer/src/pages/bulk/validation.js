@@ -3,15 +3,10 @@
 // A row is normalized first (defaults, state names, weight split), then
 // checked. Normalized rows use the invoice form's field names, so they map
 // 1:1 onto the database columns.
-import {
-  BULK_TEMPLATE_HEADERS,
-  LEGACY_OPTIONAL_FIELDS,
-  OPTIONAL_FIELDS,
-  REQUIRED_FIELDS
-} from '../../../../shared/bulk-template.js'
+import { BULK_TEMPLATE_HEADERS, REQUIRED_FIELDS } from '../../../../shared/bulk-template.js'
 import { US_STATE_CODES, normalizeStateCode } from '../../../../shared/us-states.js'
 
-export { REQUIRED_FIELDS, OPTIONAL_FIELDS, LEGACY_OPTIONAL_FIELDS }
+export { REQUIRED_FIELDS }
 
 const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/
 const TRACKING_PATTERN = /^[A-Za-z0-9]+$/
@@ -95,19 +90,18 @@ export function normalizeEntry(raw) {
   if (entry.senderState) entry.senderState = normalizeStateCode(entry.senderState)
   if (entry.destState) entry.destState = normalizeStateCode(entry.destState)
 
-  // Older files carry weightLb / weightOz instead of a single weight column.
-  const weightSource = entry.weight || formatWeight(entry.weightLb, entry.weightOz)
-  const weight = parseWeight(weightSource)
+  // The weight column holds both units ("14 lb 6 oz"); the form edits them
+  // separately, so both are kept on the entry.
+  const weight = parseWeight(entry.weight)
   entry.weightLb = weight?.weightLb ?? ''
   entry.weightOz = weight?.weightOz ?? ''
-  entry.weight = weight ? formatWeight(weight.weightLb, weight.weightOz) : weightSource
+  if (weight) entry.weight = formatWeight(weight.weightLb, weight.weightOz)
 
   return entry
 }
 
 // Validate the whole import. Returns { valid, errors, warnings, rows, truncated }
-// where rows carries validation state per row: { rowNumber, entry, errors, isValid, duplicate }.
-// Duplicate detection is purely within this file (no DB), per user request.
+// where rows carries validation state per row: { rowNumber, entry, errors, isValid }.
 export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH }) {
   const missing = REQUIRED_FIELDS.filter((field) => !headers.includes(field))
   if (missing.length > 0) {
@@ -129,7 +123,6 @@ export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH 
     limitedRows = rows.slice(0, maxRows)
   }
 
-  const seen = new Map() // invoiceNumber -> first rowNumber
   const results = []
 
   limitedRows.forEach((rawRow, index) => {
@@ -179,25 +172,11 @@ export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH 
       errors.push('Weight must look like "14 lb 6 oz"')
     }
 
-    const invoiceNumber = String(row.invoiceNumber ?? '').trim()
-    let duplicate = false
-    if (invoiceNumber) {
-      if (seen.has(invoiceNumber)) {
-        duplicate = true
-        errors.push(
-          `Duplicate invoice number "${invoiceNumber}" (first seen at row ${seen.get(invoiceNumber)})`
-        )
-      } else {
-        seen.set(invoiceNumber, rowNumber)
-      }
-    }
-
     results.push({
       rowNumber,
       entry: row,
       errors,
-      isValid: errors.length === 0,
-      duplicate
+      isValid: errors.length === 0
     })
   })
 

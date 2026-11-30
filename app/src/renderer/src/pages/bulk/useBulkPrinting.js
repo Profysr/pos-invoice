@@ -1,11 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { parseCsv } from './csv.js'
-import {
-  validateCsvImport,
-  buildCsvTemplate,
-  formatWeight,
-  REQUIRED_FIELDS
-} from './validation.js'
+import { validateCsvImport, buildCsvTemplate, formatWeight, REQUIRED_FIELDS } from './validation.js'
 import { formatSenderContact } from '../../../../shared/invoice.js'
 import { runBatchPrint } from './runBatch.js'
 

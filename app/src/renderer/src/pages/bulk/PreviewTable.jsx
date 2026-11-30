@@ -7,10 +7,6 @@ export const PreviewTable = memo(function PreviewTable({
   onToggleRow,
   onEditStart
 }) {
-  // New files have no reference-number column (the app generates one), so the
-  // column is only shown when the file actually carries references.
-  const showReference = rows.some((result) => result.entry.invoiceNumber)
-
   return (
     <Paper withBorder p="md" radius="sm" style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
       <Text fw={600} size="sm" mb="sm">
@@ -20,7 +16,6 @@ export const PreviewTable = memo(function PreviewTable({
         <Table.Thead>
           <Table.Tr>
             <Table.Th style={{ width: 40 }}>✓</Table.Th>
-            {showReference && <Table.Th>Reference #</Table.Th>}
             <Table.Th>Date</Table.Th>
             <Table.Th>Tracking #</Table.Th>
             <Table.Th>Destination</Table.Th>
@@ -50,7 +45,6 @@ export const PreviewTable = memo(function PreviewTable({
                     size="xs"
                   />
                 </Table.Td>
-                {showReference && <Table.Td>{entry.invoiceNumber ?? ''}</Table.Td>}
                 <Table.Td>{entry.date ?? ''}</Table.Td>
                 <Table.Td>{entry.trackingNumber ?? ''}</Table.Td>
                 <Table.Td>{destination}</Table.Td>

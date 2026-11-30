@@ -87,7 +87,7 @@ export const ValidationPanel = memo(function ValidationPanel({ validation }) {
                   style={{ borderLeft: '3px solid #dc3545' }}
                 >
                   <Text size="xs" fw={600}>
-                    Row {result.rowNumber}: {entry.invoiceNumber ?? 'Unknown'}
+                    Row {result.rowNumber}: {entry.trackingNumber || 'Unknown'}
                   </Text>
                   <Text size="xs" c="dimmed">
                     {result.errors.join(', ')}

@@ -19,7 +19,8 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
   return {
     invoice: {
       id: invoiceId,
-      invoiceNumber: entry.invoiceNumber,
+      // No reference in the import file: the main process generates one.
+      invoiceNumber: '',
       invoiceDate: entry.date,
       invoiceTime: entry.time,
       customerName: '',
@@ -46,7 +47,7 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
     },
     items: [
       {
-        id: `${entry.invoiceNumber || invoiceId}-item-${index}`,
+        id: `${invoiceId}-item-${index}`,
         description: entry.service || 'Prepaid Mail',
         quantityMilli: 1000,
         unitPrice: price
@@ -84,8 +85,7 @@ export async function runBatchPrint({ api, entries, onCancelled = () => false })
     if (onCancelled()) return { succeeded, failed, receiptIds, cancelled: true, batchId: null }
 
     const entry = entries[i]
-    const invoiceId =
-      entry.invoiceNumber || `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
     const payload = buildInvoicePayload({ entry, index: i, invoiceId })
 
     let result
