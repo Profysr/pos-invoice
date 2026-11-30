@@ -8,7 +8,7 @@ import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
 import { encodeReceipt, sendReceipt } from './receipt-printing.js'
-import { createPrinterTransport, sendBytes } from './printer-transport.js'
+import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
 import { defaultPrinterProfile } from '../shared/paper.js'
 
@@ -215,6 +215,11 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('printer:get', () => database.getPrinter('default') || defaultPrinter())
+
+  ipcMain.handle('usb:list', async () => {
+    const printers = await listUsbPrinters()
+    return printers
+  })
 
   // Bulk printing: spreadsheet template + .xlsx import.
   ipcMain.handle('spreadsheet:template', () => buildTemplateBuffer())
