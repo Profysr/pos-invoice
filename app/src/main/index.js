@@ -450,17 +450,37 @@ function registerIpcHandlers() {
     const batch = database.getBatch(batchId)
     if (!batch) throw new Error('Batch not found')
 
+    const printer = database.getPrinter('default')
+    if (!printer) throw new Error('No printer configured')
+
     const failedReceipts = batch.receipts.filter((r) => r.printStatus === 'failed')
     let success = 0
     let failed = 0
 
     for (const receipt of failedReceipts) {
       try {
-        const printer = database.getPrinter('default')
-        if (!printer) throw new Error('No printer configured')
+        database.setInvoicePrintStatus(receipt.id, 'printing')
         await sendReceipt(receipt, printer)
+        database.recordPrintResult({
+          id: randomUUID(),
+          invoiceId: receipt.id,
+          printerId: printer.id,
+          printerName: printer.name,
+          connectionMethod: printer.connectionType,
+          status: 'succeeded'
+        })
         success++
-      } catch {
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        database.recordPrintResult({
+          id: randomUUID(),
+          invoiceId: receipt.id,
+          printerId: printer.id,
+          printerName: printer.name,
+          connectionMethod: printer.connectionType,
+          status: 'failed',
+          errorMessage: message
+        })
         failed++
       }
     }
