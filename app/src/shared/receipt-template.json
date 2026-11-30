@@ -91,7 +91,7 @@
       "rows": "items",
       "columns": [
         {
-          "value": "{{name}}",
+          "value": "{{name}}@",
           "width": 0.5,
           "style": "b"
         },
@@ -209,7 +209,8 @@
         {
           "value": "{{grandTotal}}",
           "width": 0.3,
-          "align": "RIGHT"
+          "align": "RIGHT",
+          "style": "b"
         }
       ]
     },
