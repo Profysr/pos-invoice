@@ -22,7 +22,7 @@ function digitsOnly(value, maxLength) {
     .slice(0, maxLength)
 }
 
-function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false }) {
+function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, buttonLabel = 'Print' }) {
   return (
     <form
       onSubmit={(event) => event.preventDefault()}
@@ -42,7 +42,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false })
           onClick={onPrint}
           loading={printing}
         >
-          Print
+          {buttonLabel}
         </Button>
       </Group>
 

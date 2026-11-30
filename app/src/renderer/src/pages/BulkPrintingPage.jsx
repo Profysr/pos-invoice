@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useForm } from '@mantine/form'
+import { useCallback, useRef } from 'react'
 import { Button, Group, Menu, Modal, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
@@ -9,8 +8,8 @@ import {
   IconFileTypeXls,
   IconPrinter
 } from '@tabler/icons-react'
-import { splitSenderContact } from '../../../shared/invoice.js'
-import InvoiceForm from '../invoice/InvoiceForm.jsx'
+import { parseMoneyToMinorUnits } from '../../../shared/invoice.js'
+import { NewInvoiceEditor } from './NewInvoicePage.jsx'
 import { useBulkPrinting } from './bulk/useBulkPrinting.js'
 import { PreviewTable } from './bulk/PreviewTable.jsx'
 import { ValidationPanel } from './bulk/ValidationPanel.jsx'
@@ -60,7 +59,6 @@ export default function BulkPrintingPage() {
   const isPrinting = status === 'printing'
   const fileInputRef = useRef(null)
 
-  const editForm = useForm()
   const handleRemoveFileWithReset = useCallback(() => {
     handleRemoveFile()
     // Reset the native file input so re-picking the same file fires onChange again.
@@ -114,33 +112,39 @@ export default function BulkPrintingPage() {
   // The entry currently being edited via the invoice form modal.
   const editingEntry = validation?.rows.find((r) => r.rowNumber === editingRowNumber)?.entry ?? null
 
-  // The form edits the contact in three parts and the weight in lb/oz, while
-  // the imported row keeps both as single strings.
-  const editingFormValues = useMemo(() => {
-    if (!editingEntry) return null
-    return {
-      ...editingEntry,
-      ...splitSenderContact(editingEntry.senderContact),
-      weightLb: editingEntry.weightLb ?? '',
-      weightOz: editingEntry.weightOz ?? ''
-    }
-  }, [editingEntry])
+  // Build a DB-shaped invoice so NewInvoiceEditor (the same component the
+  // invoice page uses) pre-fills its form from this bulk row.
+  const editInvoice = editingEntry
+    ? {
+        id: `bulk-row-${editingRowNumber}`,
+        invoiceNumber: editingEntry.invoiceNumber || '',
+        invoiceDate: editingEntry.date,
+        invoiceTime: editingEntry.time,
+        subtotal: parseMoneyToMinorUnits(editingEntry.price),
+        trackingNumber: editingEntry.trackingNumber,
+        senderName: editingEntry.senderName,
+        senderStreet: editingEntry.senderStreet,
+        senderCity: editingEntry.senderCity,
+        senderState: editingEntry.senderState,
+        senderZip: editingEntry.senderZip,
+        senderContact: editingEntry.senderContact,
+        shippingService: editingEntry.service,
+        destinationCity: editingEntry.destCity,
+        destinationState: editingEntry.destState,
+        destinationZip: editingEntry.destZip,
+        packageWeight: editingEntry.weight || '',
+        expectedDeliveryDate: editingEntry.expectedDeliveryDate || '',
+        currency: 'USD'
+      }
+    : null
 
-  // Keep the modal form in sync with the row being edited.
-  useEffect(() => {
-    if (editingFormValues) {
-      editForm.setInitialValues(editingFormValues)
-    }
-  }, [editingFormValues, editForm])
-
-  const handleEditModalSave = useCallback(() => {
-    if (!editingRowNumber) return
-    const formValidation = editForm.validate()
-    if (formValidation.hasErrors) return
-    const values = editForm.getValues()
-    handleEditSave(editingRowNumber, values)
-    editForm.reset()
-  }, [editingRowNumber, handleEditSave, editForm])
+  const handleEditModalSave = useCallback(
+    (values) => {
+      if (!editingRowNumber) return
+      handleEditSave(editingRowNumber, values)
+    },
+    [editingRowNumber, handleEditSave]
+  )
 
   return (
     <Paper
@@ -341,7 +345,7 @@ export default function BulkPrintingPage() {
         )}
       </Stack>
 
-      {/* Edit receipt modal: opens the invoice form for the selected CSV row. */}
+      {/* Edit receipt modal: opens the invoice form (with preview) for the selected CSV row. */}
       <Modal
         opened={Boolean(editingRowNumber && editingEntry)}
         onClose={handleEditCancel}
@@ -350,11 +354,12 @@ export default function BulkPrintingPage() {
         centered
       >
         {editingEntry && (
-          <InvoiceForm
-            form={editForm}
-            title={`Edit receipt ${editingEntry.trackingNumber || editingRowNumber}`}
+          <NewInvoiceEditor
+            key={editingRowNumber}
+            bootstrap={null}
+            editInvoice={editInvoice}
             onPrint={handleEditModalSave}
-            printing={false}
+            buttonLabel="Save"
           />
         )}
       </Modal>
