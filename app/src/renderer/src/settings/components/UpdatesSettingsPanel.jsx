@@ -43,6 +43,8 @@ function UpdatesSettingsPanel({ status, updateInfo, downloading, error, onCheck,
       <Group>
         {status === 'available' ? (
           <Button
+            variant="light"
+            size="sm"
             leftSection={<IconCloudDownload size={16} />}
             loading={downloading}
             disabled={downloading}
@@ -52,6 +54,9 @@ function UpdatesSettingsPanel({ status, updateInfo, downloading, error, onCheck,
           </Button>
         ) : (
           <Button
+            variant="light"
+            color="gray"
+            size="sm"
             leftSection={<IconCloudDownload size={16} />}
             loading={status === 'checking'}
             disabled={status === 'checking' || downloading}

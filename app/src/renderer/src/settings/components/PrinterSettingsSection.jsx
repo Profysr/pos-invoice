@@ -91,14 +91,16 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
         </Text>
         <Group justify="flex-end">
           <Button
+            variant="light"
+            color="gray"
+            size="sm"
             type="button"
-            variant="default"
             loading={testing}
             onClick={() => void onTest(buildProfile(form.getValues()))}
           >
             Test current settings
           </Button>
-          <Button type="submit" loading={saving}>
+          <Button variant="light" size="sm" type="submit" loading={saving}>
             Save
           </Button>
         </Group>

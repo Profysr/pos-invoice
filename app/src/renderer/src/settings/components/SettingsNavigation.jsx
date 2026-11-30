@@ -33,7 +33,8 @@ function SettingsNavigation({ activeTab, onChange }) {
               color: active ? theme.colors.accent[6] : theme.colors.dark[7],
               background: active ? theme.colors.accent[0] : undefined,
               fontWeight: active ? 600 : 400,
-              padding: '9px 10px'
+              padding: '9px 10px',
+              cursor: 'pointer'
             })}
           />
         )

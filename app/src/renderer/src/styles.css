@@ -168,3 +168,7 @@ body {
   overflow-y: auto;
   max-height: 60vh;
 }
+
+button{
+  cursor: pointer;
+}

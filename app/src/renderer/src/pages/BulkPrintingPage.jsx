@@ -1,13 +1,19 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useForm } from '@mantine/form'
-import { Button, Group, Input, Modal, Paper, Stack, Text } from '@mantine/core'
+import { Button, Group, Modal, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconAlertCircle, IconCloudUpload, IconPrinter } from '@tabler/icons-react'
+import { IconCloudUpload, IconFileTypeCsv, IconPrinter } from '@tabler/icons-react'
 import InvoiceForm from '../invoice/InvoiceForm.jsx'
 import { useBulkPrinting } from './bulk/useBulkPrinting.js'
 import { PreviewTable } from './bulk/PreviewTable.jsx'
 import { ValidationPanel } from './bulk/ValidationPanel.jsx'
 import { PrintProgress } from './bulk/PrintProgress.jsx'
+
+function formatFileSize(bytes) {
+  if (!bytes) return ''
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
 
 export default function BulkPrintingPage() {
   const {
@@ -45,17 +51,14 @@ export default function BulkPrintingPage() {
   } = useBulkPrinting(window.invoiceApi)
 
   const isPrinting = status === 'printing'
+  const fileInputRef = useRef(null)
 
   const editForm = useForm()
-  const handleRemoveFileWithReset = useCallback(
-    (event) => {
-      handleRemoveFile()
-      // Reset the native file input so re-picking the same file fires onChange again.
-      const input = event.currentTarget.querySelector('input[type="file"]')
-      if (input) input.value = ''
-    },
-    [handleRemoveFile]
-  )
+  const handleRemoveFileWithReset = useCallback(() => {
+    handleRemoveFile()
+    // Reset the native file input so re-picking the same file fires onChange again.
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }, [handleRemoveFile])
 
   const handlePrintAllWithFeedback = useCallback(async () => {
     const result = await handlePrintAll(window.invoiceApi)
@@ -113,55 +116,23 @@ export default function BulkPrintingPage() {
       className="bulk-printing-panel"
       style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
-      <Stack gap="sm" style={{ minHeight: 0, overflow: 'auto' }}>
-        <Text fw={600} size="lg">
-          Bulk Printing
-        </Text>
-        <Text size="sm" c="dimmed">
-          Upload a CSV file, validate entries, choose which to print, then print them in one batch.
-        </Text>
+      <Stack gap="md" style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
+        {/* Header */}
+        <Group justify="space-between" align="center">
+          <Stack gap={2}>
+            <Text fw={700} size="lg">
+              Bulk Printing
+            </Text>
+            <Text size="sm" c="dimmed">
+              Import, review, and print multiple receipts in one batch.
+            </Text>
+          </Stack>
 
-        {/* Upload area */}
-        <Paper
-          withBorder
-          p="md"
-          radius="sm"
-          style={{ borderStyle: 'dashed' }}
-          onDrop={handleDrop}
-          onDragOver={(e) => e.preventDefault()}
-        >
-          <Group justify="space-between" align="center" wrap="nowrap">
-            <Stack>
-              <Text fw={600} size="sm">
-                Upload CSV
-              </Text>
-              <Text size="xs" c="dimmed">
-                Drag and drop a CSV file or click to browse
-              </Text>
-            </Stack>
-            <Input type="file" accept=".csv" onChange={handleFileChange} disabled={isPrinting} />
-          </Group>
-          {csvFile && (
-            <Group mt="sm" justify="space-between" wrap="nowrap">
-              <Text size="xs" c="dimmed">
-                {fileName}
-              </Text>
-              <Button
-                size="xs"
-                variant="default"
-                onClick={handleRemoveFileWithReset}
-                disabled={isPrinting}
-                leftSection={<IconAlertCircle size={14} stroke={1.5} />}
-              >
-                Remove
-              </Button>
-            </Group>
-          )}
-        </Paper>
-
-        <Group gap="sm" wrap="wrap">
           <Button
-            leftSection={<IconCloudUpload size={14} stroke={1.5} />}
+            variant="light"
+            color="gray"
+            size="sm"
+            leftSection={<IconCloudUpload size={16} />}
             onClick={handleTemplateDownload}
             disabled={isPrinting}
           >
@@ -169,10 +140,93 @@ export default function BulkPrintingPage() {
           </Button>
         </Group>
 
+        {/* Upload card */}
+        <Paper
+          withBorder
+          radius="md"
+          p="lg"
+          style={{
+            borderStyle: 'dashed',
+            borderWidth: 1,
+            background: 'var(--mantine-color-default-hover)'
+          }}
+          onDrop={handleDrop}
+          onDragOver={(e) => e.preventDefault()}
+        >
+          <Stack align="center" gap="sm">
+            <ThemeIcon size={48} radius="xl" variant="light" color="blue">
+              <IconCloudUpload size={25} />
+            </ThemeIcon>
+
+            <Stack align="center" gap={4}>
+              <Text fw={600} size="sm">
+                {csvFile ? 'CSV file selected' : 'Upload your CSV file'}
+              </Text>
+              <Text size="xs" c="dimmed" ta="center">
+                Drag and drop your file here, or browse from your computer.
+              </Text>
+            </Stack>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleFileChange}
+              disabled={isPrinting}
+              hidden
+            />
+
+            {!csvFile ? (
+              <Button
+                size="sm"
+                variant="light"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isPrinting}
+              >
+                Browse Files
+              </Button>
+            ) : (
+              <Paper withBorder radius="md" p="sm" w="100%" maw={420}>
+                <Group justify="space-between" wrap="nowrap">
+                  <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+                    <ThemeIcon variant="light" color="green" size="lg">
+                      <IconFileTypeCsv size={20} />
+                    </ThemeIcon>
+                    <Stack gap={2} style={{ minWidth: 0 }}>
+                      <Text size="sm" fw={600} truncate>
+                        {fileName}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {formatFileSize(csvFile.size)} • Ready for validation
+                      </Text>
+                    </Stack>
+                  </Group>
+
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="red"
+                    onClick={handleRemoveFileWithReset}
+                    disabled={isPrinting}
+                  >
+                    Remove
+                  </Button>
+                </Group>
+              </Paper>
+            )}
+
+            <Text size="xs" c="dimmed">
+              Supported format: CSV
+            </Text>
+          </Stack>
+        </Paper>
+
+        {/* Validation */}
         {validation && <ValidationPanel validation={validation} />}
 
+        {/* Preview */}
         {validation && validation.rows.length > 0 && (
-          <Stack gap="sm" style={{ flex: 1, minHeight: 0 }}>
+          <Stack gap="sm" style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
             <PreviewTable
               rows={validation.rows}
               selected={selectedRowNumbers}
@@ -182,26 +236,42 @@ export default function BulkPrintingPage() {
           </Stack>
         )}
 
-        {/* Select-all / print controls */}
+        {/* Printing actions */}
         {validRows.length > 0 && (
-          <Group gap="sm" wrap="wrap" mt="sm">
-            <Button size="xs" onClick={handleToggleAll} disabled={isPrinting}>
-              {selectedValidRows.length === validRows.length ? 'Uncheck all' : 'Check all valid'}
-            </Button>
-            <Button
-              leftSection={<IconPrinter size={14} stroke={1.5} />}
-              onClick={handlePrintAllWithFeedback}
-              disabled={!canPrint}
-              loading={isPrinting}
-            >
-              {isPrinting ? 'Printing…' : 'Print All'}
-            </Button>
-          </Group>
+          <Paper withBorder radius="md" p="sm">
+            <Group justify="space-between" align="center">
+              <Button
+                size="xs"
+                variant="subtle"
+                color="gray"
+                onClick={handleToggleAll}
+                disabled={isPrinting}
+              >
+                {selectedValidRows.length === validRows.length ? 'Unselect all' : 'Select all valid'}
+              </Button>
+
+              <Group gap="sm">
+                <Text size="xs" c="dimmed">
+                  {selectedValidRows.length} of {validRows.length} selected
+                </Text>
+
+                <Button
+                  size="sm"
+                  leftSection={<IconPrinter size={16} />}
+                  onClick={handlePrintAllWithFeedback}
+                  disabled={!canPrint}
+                  loading={isPrinting}
+                >
+                  {isPrinting ? 'Printing...' : 'Print Selected'}
+                </Button>
+              </Group>
+            </Group>
+          </Paper>
         )}
 
         {/* Printing progress */}
         {isPrinting && (
-          <Paper withBorder p="md" radius="sm">
+          <Paper withBorder radius="md" p="md">
             <PrintProgress
               current={currentReceipt}
               total={totalReceipts}

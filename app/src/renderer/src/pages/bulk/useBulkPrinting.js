@@ -52,16 +52,6 @@ export function useBulkPrinting() {
     URL.revokeObjectURL(url)
   }, [])
 
-  const handleFileChange = useCallback((event) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-    setCsvFile(file)
-    setFileName(file.name)
-    setParsed({ headers: [], rows: [] })
-    setValidation(null)
-    setSelectedRowNumbers(new Set())
-  }, [])
-
   const processFile = useCallback(async (file) => {
     const text = await file.text()
     const parsedResult = parseCsv(text)
@@ -77,6 +67,20 @@ export function useBulkPrinting() {
       setSelectedRowNumbers(new Set())
     }
   }, [])
+
+  const handleFileChange = useCallback(
+    (event) => {
+      const file = event.target.files?.[0]
+      if (!file) return
+      setCsvFile(file)
+      setFileName(file.name)
+      setParsed({ headers: [], rows: [] })
+      setValidation(null)
+      setSelectedRowNumbers(new Set())
+      processFile(file)
+    },
+    [processFile]
+  )
 
   const handleDrop = useCallback(
     (event) => {
