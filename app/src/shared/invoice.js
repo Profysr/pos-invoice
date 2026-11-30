@@ -85,7 +85,7 @@ export function formatPrice(minorUnits) {
   return `$${grouped}.${fraction}`
 }
 
-function formatSenderContact(values) {
+export function formatSenderContact(values) {
   const hasContactParts = ['senderContactArea', 'senderContactPrefix', 'senderContactLine'].some(
     (key) => values?.[key] != null
   )
@@ -144,7 +144,7 @@ function splitPackageWeight(value) {
   return { weightLb: match?.[1] || '', weightOz: match?.[2] || '' }
 }
 
-function splitSenderContact(value) {
+export function splitSenderContact(value) {
   const match = String(value ?? '')
     .trim()
     .match(/^\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})$/)

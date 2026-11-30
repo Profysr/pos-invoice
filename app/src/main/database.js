@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 
 const DEFAULT_PAGE_SIZE = 15
@@ -53,7 +54,7 @@ const migrations = [
 
       CREATE TABLE invoices (
         id TEXT PRIMARY KEY,
-        invoice_number TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        invoice_number TEXT NOT NULL,
         invoice_date TEXT NOT NULL,
         invoice_time TEXT NOT NULL,
         customer_name TEXT NOT NULL DEFAULT '',
@@ -203,6 +204,36 @@ const migrations = [
       DROP TABLE print_history;
       ALTER TABLE print_history_new RENAME TO print_history;
       CREATE INDEX print_history_invoice_id_idx ON print_history(invoice_id);
+    `
+  },
+  {
+    version: 5,
+    sql: `
+      -- Bulk printing batches and their link-only receipt relationships.
+      -- No receipt data is duplicated; invoices remains the source of truth.
+      CREATE TABLE print_batches (
+        id TEXT PRIMARY KEY,
+        batch_number TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        total_receipts INTEGER NOT NULL DEFAULT 0 CHECK (total_receipts >= 0),
+        successful_prints INTEGER NOT NULL DEFAULT 0 CHECK (successful_prints >= 0),
+        failed_prints INTEGER NOT NULL DEFAULT 0 CHECK (failed_prints >= 0),
+        status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'printing', 'completed', 'partially_failed', 'failed'))
+      );
+
+      CREATE TABLE batch_receipts (
+        id TEXT PRIMARY KEY,
+        batch_id TEXT NOT NULL REFERENCES print_batches(id) ON DELETE CASCADE,
+        receipt_id TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+        sequence_number INTEGER NOT NULL CHECK (sequence_number >= 0),
+        print_status TEXT NOT NULL DEFAULT 'pending' CHECK (print_status IN ('pending', 'printing', 'succeeded', 'failed')),
+        UNIQUE (batch_id, receipt_id)
+      );
+
+      CREATE INDEX print_batches_created_at_idx ON print_batches(created_at DESC);
+      CREATE INDEX batch_receipts_batch_id_idx ON batch_receipts(batch_id);
+      CREATE INDEX batch_receipts_receipt_id_idx ON batch_receipts(receipt_id);
     `
   }
 ]
@@ -754,7 +785,7 @@ export function createDatabaseStore(databasePath) {
     },
 
     deleteInvoice(id) {
-      return database.prepare('DELETE FROM invoices WHERE id = ?').run(id).changes > 0
+      throw new Error('Invoice deletion is disabled. Receipts are retained for batch history integrity.')
     },
 
     setInvoicePrintStatus(id, status) {
@@ -886,6 +917,112 @@ export function createDatabaseStore(databasePath) {
         errorMessage: row.error_message,
         printedAt: row.printed_at
       }))
+    },
+
+    createBatch(batchNumber, receiptIds) {
+      const id = requiredText(batchNumber, 'Batch number')
+      if (!Array.isArray(receiptIds) || receiptIds.length === 0) {
+        throw new Error('Batch must contain at least one receipt')
+      }
+      const timestamp = now()
+      const batchId = randomUUID()
+
+      return transaction(database, () => {
+        database
+          .prepare(
+            `INSERT INTO print_batches
+               (id, batch_number, created_at, total_receipts, successful_prints, failed_prints, status)
+             VALUES (?, ?, ?, ?, 0, 0, 'pending')`
+          )
+          .run(batchId, id, timestamp, receiptIds.length)
+
+        const insertLink = database.prepare(
+          `INSERT INTO batch_receipts (id, batch_id, receipt_id, sequence_number)
+           VALUES (?, ?, ?, ?)`
+        )
+        receiptIds.forEach((receiptId, index) => {
+          insertLink.run(randomUUID(), batchId, receiptId, index)
+        })
+
+        return {
+          id: batchId,
+          batchNumber: id,
+          createdAt: timestamp,
+          totalReceipts: receiptIds.length,
+          successfulPrints: 0,
+          failedPrints: 0,
+          status: 'pending'
+        }
+      })
+    },
+
+    listBatches({ page = 1, pageSize = 15, search = '' } = {}) {
+      const limit = Math.min(Math.max(Number(pageSize) || 15, 1), 100)
+      const offset = (Math.max(Number(page) || 1, 1) - 1) * limit
+      const query = String(search ?? '').trim()
+      const filter = query ? 'WHERE instr(lower(batch_number), lower(?)) > 0' : ''
+      const params = query ? [query] : []
+      const total = database
+        .prepare(`SELECT COUNT(*) AS count FROM print_batches ${filter}`)
+        .get(...params).count
+      const rows = database
+        .prepare(
+          `SELECT * FROM print_batches ${filter} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+        )
+        .all(...params, limit, offset)
+      return {
+        rows: rows.map((row) => ({
+          id: row.id,
+          batchNumber: row.batch_number,
+          createdAt: row.created_at,
+          totalReceipts: row.total_receipts,
+          successfulPrints: row.successful_prints,
+          failedPrints: row.failed_prints,
+          status: row.status
+        })),
+        total
+      }
+    },
+
+    getBatch(batchId) {
+      const id = requiredText(batchId, 'Batch id')
+      const batch = database
+        .prepare('SELECT * FROM print_batches WHERE id = ?')
+        .get(id)
+      if (!batch) return null
+      const links = database
+        .prepare('SELECT * FROM batch_receipts WHERE batch_id = ? ORDER BY sequence_number ASC')
+        .all(id)
+      const receipts = links.map((link) => {
+        const row = database.prepare('SELECT * FROM invoices WHERE id = ?').get(link.receipt_id)
+        if (!row) return null
+        return {
+          ...mapInvoice(row),
+          printStatus: link.print_status
+        }
+      }).filter(Boolean)
+      return {
+        id: batch.id,
+        batchNumber: batch.batch_number,
+        createdAt: batch.created_at,
+        totalReceipts: batch.total_receipts,
+        successfulPrints: batch.successful_prints,
+        failedPrints: batch.failed_prints,
+        status: batch.status,
+        receipts
+      }
+    },
+
+    updateBatchProgress(batchId, status, successfulPrints, failedPrints) {
+      const id = requiredText(batchId, 'Batch id')
+      database
+        .prepare(
+          `UPDATE print_batches
+             SET status = ?, successful_prints = ?, failed_prints = ?
+           WHERE id = ?`
+        )
+        .run(status, successfulPrints, failedPrints, id)
+      return true
     },
 
     close() {

@@ -2,12 +2,14 @@ import { useCallback, useState } from 'react'
 import AppSidebar from './layout/AppSidebar'
 import AppToolbar from './layout/AppToolbar'
 import NewInvoicePage from './pages/NewInvoicePage'
-import SavedInvoicesPage from './pages/SavedInvoicesPage'
+import BulkPrintingPage from './pages/BulkPrintingPage'
+import HistoryPage from './pages/HistoryPage'
 import SettingsModal from './settings/SettingsModal'
 
 const viewNames = {
   'new-invoice': 'New Invoice',
-  history: 'Saved Invoices'
+  history: 'History',
+  'bulk-printing': 'Bulk Printing'
 }
 
 function App() {
@@ -42,8 +44,10 @@ function App() {
         <main className="app-workspace">
           {activeView === 'new-invoice' ? (
             <NewInvoicePage key={invoiceSession} editInvoice={editInvoice} />
+          ) : activeView === 'bulk-printing' ? (
+            <BulkPrintingPage />
           ) : (
-            <SavedInvoicesPage onEdit={handleEditInvoice} />
+            <HistoryPage onEdit={handleEditInvoice} />
           )}
         </main>
       </div>

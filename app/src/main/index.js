@@ -1,16 +1,22 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { promises as fs, createWriteStream } from 'node:fs'
+import archiver from 'archiver'
 import updater from 'electron-updater'
-const { autoUpdater } = updater
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
 import { encodeReceipt, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, sendBytes } from './printer-transport.js'
+import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
+import { defaultPrinterProfile } from '../shared/paper.js'
 
+const { autoUpdater } = updater
 let database
 let paths
 let mainWindow
+let pdfWindow = null
 
 const isProduction = process.env.NODE_ENV === 'production'
 let updateChecker = null
@@ -33,22 +39,7 @@ function defaultCompany() {
 }
 
 function defaultPrinter() {
-  return {
-    id: 'default',
-    name: 'Counter Printer',
-    connectionType: 'network',
-    networkHost: '',
-    networkPort: 9100,
-    systemPrinterName: '',
-    paperWidthMm: 80,
-    printableWidthMm: 72,
-    characterWidth: 48,
-    dotDensity: 8,
-    encoding: 'CP437',
-    cutAfterPrint: true,
-    feedLinesAfterPrint: 2,
-    timeoutMs: 5000
-  }
+  return defaultPrinterProfile()
 }
 
 function localDateParts(date = new Date()) {
@@ -104,6 +95,64 @@ function createWindow() {
   }
 }
 
+function ensurePdfWindow() {
+  if (!pdfWindow) {
+    pdfWindow = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        preload: join(__dirname, '../preload/index.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    })
+  }
+  return pdfWindow
+}
+
+async function generatePdfFromHtml(html) {
+  const win = ensurePdfWindow()
+  const tempHtml = join(tmpdir(), `receipt-${randomUUID()}.html`)
+  await fs.writeFile(tempHtml, html)
+
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('PDF generation timeout')), 30000)
+    const handler = () => {
+      win.webContents.removeListener('did-finish-load', handler)
+      clearTimeout(timeout)
+      resolve()
+    }
+    win.webContents.once('did-finish-load', handler)
+    win.webContents.loadFile(tempHtml).catch((err) => {
+      win.webContents.removeListener('did-finish-load', handler)
+      clearTimeout(timeout)
+      reject(err)
+    })
+  })
+
+  const pdfBuffer = await win.webContents.printToPDF({
+    printBackground: true,
+    landscape: false,
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
+    scale: 1,
+    preferCSSPageSize: true,
+    displayHeaderFooter: false
+  })
+
+  await fs.unlink(tempHtml).catch(() => {})
+  return pdfBuffer
+}
+
+async function savePdfToFile(pdfBuffer, defaultName) {
+  const result = await dialog.showSaveDialog({
+    defaultPath: defaultName,
+    filters: [{ name: 'PDF Files', extensions: ['pdf'] }]
+  })
+  if (result.canceled) return { canceled: true }
+  await fs.writeFile(result.filePath, pdfBuffer)
+  return { ok: true, path: result.filePath }
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
@@ -146,6 +195,14 @@ function registerIpcHandlers() {
     return database.getCompany() || defaultCompany()
   }
 
+  // Bulk imports have no reference-number column: the app generates one
+  // (INV-2026-0001) for every row that does not carry its own.
+  function withInvoiceNumber(invoice) {
+    if (!invoice) return invoice
+    if (String(invoice.invoiceNumber ?? '').trim()) return invoice
+    return { ...invoice, invoiceNumber: database.nextInvoiceNumber() }
+  }
+
   ipcMain.handle('invoice:bootstrap', async () => {
     const company = companyRecord()
     const printer = database.getPrinter('default')
@@ -158,6 +215,10 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('printer:get', () => database.getPrinter('default') || defaultPrinter())
+
+  // Bulk printing: spreadsheet template + .xlsx import.
+  ipcMain.handle('spreadsheet:template', () => buildTemplateBuffer())
+  ipcMain.handle('spreadsheet:parse', (_event, payload) => parseSpreadsheet(payload?.buffer))
 
   ipcMain.handle('printer:save', (_event, values) =>
     database.savePrinter({ ...values, id: 'default' })
@@ -200,10 +261,13 @@ function registerIpcHandlers() {
   ipcMain.handle('invoice:delete', (_event, id) => ({ deleted: database.deleteInvoice(id) }))
 
   ipcMain.handle('invoice:print', async (_event, payload) => {
-    const saved = database.saveInvoice(payload.invoice, payload.items)
+    const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     database.setInvoicePrintStatus(saved.id, 'printing')
 
-    const printer = database.getPrinter('default')
+    // The renderer fetches the printer configuration once per batch and passes it
+    // along so we do not re-read SQLite on every receipt. Fall back to the stored
+    // printer for single-invoice callers that do not supply one.
+    const printer = payload.printer ?? database.getPrinter('default')
     if (!printer) {
       const message =
         'Receipt saved, but no printer is configured. Open Settings and choose a printer.'
@@ -268,6 +332,137 @@ function registerIpcHandlers() {
         }
       }
     }
+  })
+
+  // Save an invoice without printing. Used by bulk printing so receipts can be
+  // stored first, edited if needed, and printed later (including crash recovery).
+  ipcMain.handle('invoice:save', async (_event, payload) => {
+    const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
+    return {
+      invoice: database.getInvoice(saved.id)
+    }
+  })
+
+  ipcMain.handle('batch:create', async (_event, payload) => {
+    const { batchNumber, receiptIds } = payload
+    return database.createBatch(batchNumber, receiptIds)
+  })
+
+  ipcMain.handle('batch:list', async (_event, options) => {
+    return database.listBatches(options)
+  })
+
+  ipcMain.handle('batch:get', async (_event, batchId) => {
+    return database.getBatch(batchId)
+  })
+
+  ipcMain.handle('batch:update-progress', async (_event, payload) => {
+    const { batchId, status, successfulPrints, failedPrints } = payload
+    return database.updateBatchProgress(batchId, status, successfulPrints, failedPrints)
+  })
+
+  ipcMain.handle('receipt:generate-pdf', async (_event, payload) => {
+    const { html } = payload
+    const pdfBuffer = await generatePdfFromHtml(html)
+    return { ok: true, pdfData: pdfBuffer.toString('base64') }
+  })
+
+  ipcMain.handle('batch:download-pdf', async (_event, payload) => {
+    const { html, filename } = payload
+    const pdfBuffer = await generatePdfFromHtml(html)
+    return savePdfToFile(pdfBuffer, filename)
+  })
+
+  ipcMain.handle('batch:download-zip', async (_event, payload) => {
+    const { batchNumber, receipts } = payload
+    const tempPdfs = []
+    try {
+      for (const receipt of receipts) {
+        const pdfBuffer = await generatePdfFromHtml(receipt.html)
+        const tempPdfPath = join(tmpdir(), `receipt-${receipt.receiptId}-${randomUUID()}.pdf`)
+        await fs.writeFile(tempPdfPath, pdfBuffer)
+        tempPdfs.push({ path: tempPdfPath, name: receipt.filename })
+      }
+
+      const zipPath = join(tmpdir(), `batch-${randomUUID()}.zip`)
+      const output = createWriteStream(zipPath)
+      const archive = archiver('zip', { zlib: { level: 9 } })
+
+      await new Promise((resolve, reject) => {
+        output.on('close', resolve)
+        archive.on('error', reject)
+        archive.pipe(output)
+        for (const pdf of tempPdfs) {
+          archive.file(pdf.path, { name: pdf.name })
+        }
+        archive.finalize()
+      })
+
+      const result = await dialog.showSaveDialog({
+        defaultPath: `${batchNumber}.zip`,
+        filters: [{ name: 'ZIP Files', extensions: ['zip'] }]
+      })
+
+      if (result.canceled) {
+        await fs.unlink(zipPath).catch(() => {})
+        return { canceled: true }
+      }
+
+      await fs.copyFile(zipPath, result.filePath)
+      await fs.unlink(zipPath).catch(() => {})
+      return { ok: true, path: result.filePath }
+    } finally {
+      for (const pdf of tempPdfs) {
+        await fs.unlink(pdf.path).catch(() => {})
+      }
+    }
+  })
+
+  ipcMain.handle('batch:reprint', async (_event, batchId) => {
+    const batch = database.getBatch(batchId)
+    if (!batch) throw new Error('Batch not found')
+
+    let success = 0
+    let failed = 0
+
+    for (const receipt of batch.receipts) {
+      try {
+        const printer = database.getPrinter('default')
+        if (!printer) throw new Error('No printer configured')
+        await sendReceipt(receipt, printer)
+        success++
+      } catch {
+        failed++
+      }
+    }
+
+    const status = failed === 0 ? 'completed' : success === 0 ? 'failed' : 'partially_failed'
+    database.updateBatchProgress(batchId, status, success, failed)
+    return { success, failed }
+  })
+
+  ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
+    const batch = database.getBatch(batchId)
+    if (!batch) throw new Error('Batch not found')
+
+    const failedReceipts = batch.receipts.filter((r) => r.printStatus === 'failed')
+    let success = 0
+    let failed = 0
+
+    for (const receipt of failedReceipts) {
+      try {
+        const printer = database.getPrinter('default')
+        if (!printer) throw new Error('No printer configured')
+        await sendReceipt(receipt, printer)
+        success++
+      } catch {
+        failed++
+      }
+    }
+
+    const status = failed === 0 ? 'completed' : success === 0 ? 'failed' : 'partially_failed'
+    database.updateBatchProgress(batchId, status, success, failed)
+    return { success, failed }
   })
 }
 

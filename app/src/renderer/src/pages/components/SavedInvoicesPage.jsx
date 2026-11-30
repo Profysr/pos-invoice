@@ -22,16 +22,15 @@ import {
   IconEye,
   IconPencil,
   IconPrinter,
-  IconSearch,
-  IconTrash
+  IconSearch
 } from '@tabler/icons-react'
 import {
   formatPrice,
   makeReceiptData,
   normalizeShippingReceiptDraft,
   storedShippingReceiptToDraft
-} from '../../../shared/invoice.js'
-import ReceiptPreview from '../invoice/ReceiptPreview.jsx'
+} from '../../../../shared/invoice.js'
+import ReceiptPreview from '../../invoice/ReceiptPreview.jsx'
 import './SavedInvoicesPage.css'
 
 const ROWS_PER_PAGE_DEFAULT = 15
@@ -64,7 +63,6 @@ function SavedInvoicesPage({ onEdit }) {
   const [working, setWorking] = useState(false)
   const [printingId, setPrintingId] = useState(null)
   const [viewing, setViewing] = useState(null)
-  const [deleting, setDeleting] = useState(null)
   const [debouncedSearch, , { flush }] = useDebouncedValue(search, 250)
 
   // Loading is derived from the request key so the effect never sets state synchronously.
@@ -148,18 +146,6 @@ function SavedInvoicesPage({ onEdit }) {
     } finally {
       setPrintingId(null)
     }
-  })
-
-  const confirmDelete = guard(async () => {
-    if (!deleting) return
-    await window.invoiceApi.deleteInvoice(deleting.id)
-    notifications.show({
-      color: 'green',
-      title: 'Receipt deleted',
-      message: `${deleting.invoiceNumber} was removed.`
-    })
-    setDeleting(null)
-    refresh()
   })
 
   if (loadError) {
@@ -310,18 +296,6 @@ function SavedInvoicesPage({ onEdit }) {
                             <IconPencil size={16} stroke={1.5} />
                           </ActionIcon>
                         </Tooltip>
-                        <Tooltip label="Delete" withArrow>
-                          <ActionIcon
-                            variant="subtle"
-                            color="red"
-                            size="sm"
-                            aria-label={`Delete ${invoice.invoiceNumber}`}
-                            disabled={working}
-                            onClick={() => setDeleting(invoice)}
-                          >
-                            <IconTrash size={16} stroke={1.5} />
-                          </ActionIcon>
-                        </Tooltip>
                       </Group>
                     </Table.Td>
                   </Table.Tr>
@@ -362,27 +336,6 @@ function SavedInvoicesPage({ onEdit }) {
             printer={viewing.printer || {}}
           />
         )}
-      </Modal>
-
-      <Modal
-        opened={Boolean(deleting)}
-        onClose={() => setDeleting(null)}
-        title="Delete receipt?"
-        size="sm"
-        centered
-      >
-        <Text size="sm">
-          {deleting?.invoiceNumber} and its stored details will be permanently removed. This cannot
-          be undone.
-        </Text>
-        <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={() => setDeleting(null)}>
-            Cancel
-          </Button>
-          <Button color="red" loading={working} onClick={confirmDelete}>
-            Delete
-          </Button>
-        </Group>
       </Modal>
     </Paper>
   )

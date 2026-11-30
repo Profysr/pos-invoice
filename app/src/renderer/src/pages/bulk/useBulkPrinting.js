@@ -1,0 +1,316 @@
+import { useCallback, useRef, useState } from 'react'
+import { parseCsv } from './csv.js'
+import { validateCsvImport, buildCsvTemplate, formatWeight, REQUIRED_FIELDS } from './validation.js'
+import { formatSenderContact } from '../../../../shared/invoice.js'
+import { runBatchPrint } from './runBatch.js'
+
+// .xlsx / .xlsm are read by the main process; everything else is treated as CSV.
+function isSpreadsheet(fileName) {
+  return /\.xlsx?$/i.test(String(fileName ?? ''))
+}
+
+// Two grouped state objects:
+//   csv: file selection, parsing, validation, per-row selection
+//   print: printing lifecycle (status, current/total, succeeded/failed)
+export function useBulkPrinting(api) {
+  // --- CSV / validation state ---
+  const [csvFile, setCsvFile] = useState(null)
+  const [fileName, setFileName] = useState('')
+  const [parsed, setParsed] = useState({ headers: [], rows: [] })
+  const [validation, setValidation] = useState(null) // null | { valid, errors, rows: [...] }
+  const [selectedRowNumbers, setSelectedRowNumbers] = useState(new Set())
+
+  // --- Edit state: row being edited via the invoice form modal ---
+  const [editingRowNumber, setEditingRowNumber] = useState(null)
+
+  // --- Printing lifecycle state ---
+  const [status, setStatus] = useState('idle') // idle | printing | completed | failed | partially_failed
+  const [currentReceipt, setCurrentReceipt] = useState(0)
+  const [totalReceipts, setTotalReceipts] = useState(0)
+  const [succeededCount, setSucceededCount] = useState(0)
+  const [failedCount, setFailedCount] = useState(0)
+  const [batchId, setBatchId] = useState(null)
+  const [batchNumber, setBatchNumber] = useState('')
+  const cancelledRef = useRef(false)
+
+  const validRows = validation ? validation.rows.filter((r) => r.isValid) : []
+  const selectedValidRows = validRows.filter((r) => selectedRowNumbers.has(r.rowNumber))
+  const canPrint = selectedValidRows.length > 0 && status === 'idle'
+  const progress = totalReceipts > 0 ? Math.round((currentReceipt / totalReceipts) * 100) : 0
+
+  const downloadBlob = useCallback((blob, fileName) => {
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  }, [])
+
+  // Same columns in both formats — only the file format differs.
+  const handleTemplateDownload = useCallback(
+    async (format = 'xlsx') => {
+      if (format === 'csv') {
+        downloadBlob(
+          new Blob([buildCsvTemplate()], { type: 'text/csv' }),
+          'batch-print-template.csv'
+        )
+        return
+      }
+      const buffer = await api.getSpreadsheetTemplate()
+      downloadBlob(
+        new Blob([buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        }),
+        'batch-print-template.xlsx'
+      )
+    },
+    [api, downloadBlob]
+  )
+
+  const processFile = useCallback(
+    async (file) => {
+      let parsedResult
+      try {
+        if (isSpreadsheet(file.name)) {
+          const buffer = await file.arrayBuffer()
+          parsedResult = await api.parseSpreadsheet(buffer)
+        } else {
+          parsedResult = parseCsv(await file.text())
+        }
+      } catch (error) {
+        setParsed({ headers: [], rows: [] })
+        setValidation({
+          valid: false,
+          errors: [error instanceof Error ? error.message : String(error)],
+          warnings: [],
+          rows: [],
+          truncated: false
+        })
+        setSelectedRowNumbers(new Set())
+        return
+      }
+
+      setParsed(parsedResult)
+
+      const validationResult = validateCsvImport(parsedResult)
+      setValidation(validationResult)
+
+      if (validationResult.valid) {
+        const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
+        setSelectedRowNumbers(allRowNumbers)
+      } else {
+        setSelectedRowNumbers(new Set())
+      }
+    },
+    [api]
+  )
+
+  const handleFileChange = useCallback(
+    (event) => {
+      const file = event.target.files?.[0]
+      if (!file) return
+      setCsvFile(file)
+      setFileName(file.name)
+      setParsed({ headers: [], rows: [] })
+      setValidation(null)
+      setSelectedRowNumbers(new Set())
+      processFile(file)
+    },
+    [processFile]
+  )
+
+  const handleDrop = useCallback(
+    (event) => {
+      event.preventDefault()
+      const file = event.dataTransfer.files?.[0]
+      if (!file) return
+      setCsvFile(file)
+      setFileName(file.name)
+      processFile(file)
+    },
+    [processFile]
+  )
+
+  const handleRemoveFile = useCallback(() => {
+    setCsvFile(null)
+    setFileName('')
+    setParsed({ headers: [], rows: [] })
+    setValidation(null)
+    setSelectedRowNumbers(new Set())
+  }, [])
+
+  const handleToggleRow = useCallback((rowNumber) => {
+    setSelectedRowNumbers((prev) => {
+      const next = new Set(prev)
+      if (next.has(rowNumber)) next.delete(rowNumber)
+      else next.add(rowNumber)
+      return next
+    })
+  }, [])
+
+  const handleToggleAll = useCallback(() => {
+    const allValid = new Set(validRows.map((r) => r.rowNumber))
+    const currentlyAll = validRows.every((r) => selectedRowNumbers.has(r.rowNumber))
+    setSelectedRowNumbers(currentlyAll ? new Set() : allValid)
+  }, [validRows, selectedRowNumbers])
+
+  const handleEditStart = useCallback((rowNumber) => {
+    const entry = validation.rows.find((r) => r.rowNumber === rowNumber)?.entry
+    if (!entry) return
+    setEditingRowNumber(rowNumber)
+  }, [validation])
+
+  const handleEditSave = useCallback(
+    (rowNumber, values) => {
+      setValidation((prev) => {
+        if (!prev) return prev
+        const row = prev.rows.find((r) => r.rowNumber === rowNumber)
+        if (!row) return prev
+
+        const updatedEntry = { ...row.entry, ...values }
+        // The form edits pounds/ounces and the contact parts; the imported row
+        // keeps them as single strings.
+        updatedEntry.weight = formatWeight(updatedEntry.weightLb, updatedEntry.weightOz)
+        const contactParts = [
+          updatedEntry.senderContactArea,
+          updatedEntry.senderContactPrefix,
+          updatedEntry.senderContactLine
+        ].some((part) => String(part ?? '').trim())
+        if (contactParts) updatedEntry.senderContact = formatSenderContact(updatedEntry)
+
+        // Re-validate through the importer so an edited row is held to exactly
+        // the same rules as an imported one.
+        const result = validateCsvImport({
+          headers: prev.headers ?? REQUIRED_FIELDS,
+          rows: [updatedEntry]
+        })
+        const checked = result.rows[0]
+        const errors = checked?.errors ?? []
+
+        const nextRows = prev.rows.map((r) =>
+          r.rowNumber === rowNumber
+            ? { ...r, entry: checked?.entry ?? updatedEntry, errors, isValid: errors.length === 0 }
+            : r
+        )
+        return { ...prev, rows: nextRows }
+      })
+      setEditingRowNumber(null)
+    },
+    [validation]
+  )
+
+  const handleEditCancel = useCallback(() => {
+    setEditingRowNumber(null)
+  }, [])
+
+  const handleCancel = useCallback(() => {
+    cancelledRef.current = true
+    setCsvFile(null)
+    setFileName('')
+    setParsed({ headers: [], rows: [] })
+    setValidation(null)
+    setSelectedRowNumbers(new Set())
+    setStatus('idle')
+    setCurrentReceipt(0)
+    setTotalReceipts(0)
+    setSucceededCount(0)
+    setFailedCount(0)
+    setBatchId(null)
+    setBatchNumber('')
+  }, [])
+
+  const handlePrintAll = useCallback(
+    async (api) => {
+      if (!canPrint) return
+
+      setStatus('printing')
+      setCurrentReceipt(0)
+      setTotalReceipts(selectedValidRows.length)
+      setSucceededCount(0)
+      setFailedCount(0)
+      setBatchNumber('')
+      setBatchId(null)
+      cancelledRef.current = false
+
+      let cancelled
+      try {
+        const printer = await api.getPrinter()
+        if (!printer) {
+          setStatus('idle')
+          return {
+            error:
+              'No printer configured. Open Settings and configure a printer before bulk printing.'
+          }
+        }
+
+        const entries = selectedValidRows.map((r) => r.entry)
+        const result = await runBatchPrint({
+          api,
+          entries,
+          onCancelled: () => cancelledRef.current
+        })
+        cancelled = result.cancelled
+        if (!cancelled) {
+          setBatchId(result.batchId)
+          setBatchNumber(result.batchNumber || '')
+          setCurrentReceipt(result.receiptIds.length)
+          setSucceededCount(result.succeeded)
+          setFailedCount(result.failed)
+
+          const statusResult =
+            result.failed === 0
+              ? 'completed'
+              : result.succeeded === 0
+                ? 'failed'
+                : 'partially_failed'
+          setStatus(statusResult)
+        }
+        return { cancelled }
+      } catch (error) {
+        setStatus('idle')
+        return { error: error instanceof Error ? error.message : String(error) }
+      }
+    },
+    [canPrint, selectedValidRows]
+  )
+
+  return {
+    // CSV side
+    csvFile,
+    fileName,
+    parsed,
+    validation,
+    validRows,
+    invalidRows: validation ? validation.rows.filter((r) => !r.isValid) : [],
+    selectedRowNumbers,
+    selectedValidRows,
+    canPrint,
+    // Edit side
+    editingRowNumber,
+    // Printing side
+    status,
+    currentReceipt,
+    totalReceipts,
+    succeededCount,
+    failedCount,
+    progress,
+    batchId,
+    batchNumber,
+    // Actions
+    handleTemplateDownload,
+    handleFileChange,
+    handleDrop,
+    handleRemoveFile,
+    handleToggleRow,
+    handleToggleAll,
+    handleCancel,
+    handlePrintAll,
+    handleEditStart,
+    handleEditSave,
+    handleEditCancel,
+    setBatchNumber
+  }
+}

@@ -1,26 +1,12 @@
-import {
-  Box,
-  Button,
-  Divider,
-  Group,
-  NumberInput,
-  Stack,
-  Text,
-  TextInput
-} from '@mantine/core'
+import { Box, Button, Divider, Group, NumberInput, Stack, Text, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
+import { PRINT_CONFIG } from '../../../../shared/paper.js'
 
 /**
  * Printer settings for the MVP: LAN TCP printing only, 80 mm paper only.
- * USB, 58 mm, and company settings are out of scope for the MVP.
+ * USB and company settings are out of scope for the MVP.
  */
-function PrinterSettingsSection({
-  initialData,
-  onSave,
-  onTest,
-  saving = false,
-  testing = false
-}) {
+function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, testing = false }) {
   const form = useForm({
     mode: 'uncontrolled',
     initialValues: {
@@ -28,9 +14,9 @@ function PrinterSettingsSection({
       connectionType: 'network',
       networkHost: initialData.networkHost || '',
       networkPort: Number(initialData.networkPort) || 9100,
-      paperWidthMm: '80',
-      printableWidthMm: Number(initialData.printableWidthMm) || 72,
-      characterWidth: Number(initialData.characterWidth) || 48,
+      paperWidthMm: String(PRINT_CONFIG.paperWidthMm),
+      printableWidthMm: Number(initialData.printableWidthMm) || PRINT_CONFIG.printableWidthMm,
+      characterWidth: Number(initialData.characterWidth) || PRINT_CONFIG.characterWidth,
       dotDensity: Number(initialData.dotDensity) || 8,
       encoding: initialData.encoding || 'CP437',
       cutAfterPrint: initialData.cutAfterPrint ?? true,
@@ -41,9 +27,7 @@ function PrinterSettingsSection({
 
   const buildProfile = (values) => ({
     ...values,
-    paperWidthMm: 80,
-    printableWidthMm: 72,
-    characterWidth: 48,
+    ...PRINT_CONFIG,
     usbVendorId: null,
     usbProductId: null
   })
@@ -105,16 +89,18 @@ function PrinterSettingsSection({
         <Text size="xs" c="dimmed">
           Tests the values above, including unsaved changes. Save them before printing receipts.
         </Text>
-        <Group justify='flex-end'>
+        <Group justify="flex-end">
           <Button
+            variant="light"
+            color="gray"
+            size="sm"
             type="button"
-            variant="default"
             loading={testing}
             onClick={() => void onTest(buildProfile(form.getValues()))}
           >
             Test current settings
           </Button>
-          <Button type="submit" loading={saving}>
+          <Button variant="light" size="sm" type="submit" loading={saving}>
             Save
           </Button>
         </Group>

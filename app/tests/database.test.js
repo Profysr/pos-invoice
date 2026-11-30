@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 4)
+  assert.equal(store.getVersion(), 5)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -147,9 +147,12 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
   assert.equal(store.listInvoices().rows.length, 1)
   assert.equal(store.getInvoice('invoice-1').items.length, 1)
 
-  assert.equal(store.deleteInvoice('invoice-1'), true)
-  assert.equal(store.getInvoice('invoice-1'), null)
-  assert.equal(store.listInvoices().rows.length, 0)
+  assert.throws(
+    () => store.deleteInvoice('invoice-1'),
+    /Invoice deletion is disabled/
+  )
+  assert.equal(store.getInvoice('invoice-1')?.id, 'invoice-1')
+  assert.equal(store.listInvoices().rows.length, 1)
 })
 
 test('paginates and searches saved invoices', (t) => {
@@ -194,6 +197,55 @@ test('paginates and searches saved invoices', (t) => {
   assert.equal(byTracking.rows[0].invoiceNumber, 'INV-004')
 })
 
+test('paginates and searches print batches', (t) => {
+  const { store } = createTestStore(t)
+  for (let index = 1; index <= 3; index += 1) {
+    store.saveInvoice(
+      {
+        id: `invoice-${index}`,
+        invoiceNumber: `INV-00${index}`,
+        invoiceDate: '2026-11-17',
+        invoiceTime: '10:30',
+        currency: 'USD'
+      },
+      [
+        {
+          id: `item-${index}`,
+          description: 'Delivery service',
+          quantityMilli: 1000,
+          unitPrice: 1000
+        }
+      ]
+    )
+  }
+
+  const first = store.createBatch('BATCH-001', ['invoice-1', 'invoice-2'])
+  store.createBatch('BATCH-002', ['invoice-3'])
+  store.createBatch('BATCH-003', ['invoice-1'])
+
+  const firstPage = store.listBatches({ page: 1, pageSize: 2 })
+  assert.equal(firstPage.total, 3)
+  assert.equal(firstPage.rows.length, 2)
+
+  const secondPage = store.listBatches({ page: 2, pageSize: 2 })
+  assert.equal(secondPage.rows.length, 1)
+
+  // Pages must not repeat or drop batches that share a creation timestamp.
+  const pagedIds = [...firstPage.rows, ...secondPage.rows].map((row) => row.id)
+  assert.equal(new Set(pagedIds).size, 3)
+
+  const matching = store.listBatches({ search: 'batch-002' })
+  assert.equal(matching.total, 1)
+  assert.equal(matching.rows[0].batchNumber, 'BATCH-002')
+
+  assert.equal(store.listBatches({ search: 'missing' }).total, 0)
+
+  const batch = store.getBatch(first.id)
+  assert.equal(batch.totalReceipts, 2)
+  assert.equal(batch.receipts.length, 2)
+  assert.equal(batch.receipts[0].invoiceNumber, 'INV-001')
+})
+
 test('enforces invoice-number uniqueness and records print history', (t) => {
   const { store } = createTestStore(t)
   const invoice = {
@@ -213,10 +265,15 @@ test('enforces invoice-number uniqueness and records print history', (t) => {
   ]
 
   store.saveInvoice(invoice, items)
-  assert.throws(
-    () => store.saveInvoice({ ...invoice, id: 'invoice-2' }, [{ ...items[0], id: 'item-2' }]),
-    /UNIQUE constraint failed/
+  // Duplicate invoice numbers are allowed: users may re-input the same receipt.
+  const duplicate = store.saveInvoice(
+    { ...invoice, id: 'invoice-2' },
+    [{ ...items[0], id: 'item-2' }]
   )
+  assert.equal(duplicate.id, 'invoice-2')
+  assert.equal(duplicate.invoiceNumber, 'INV-001')
+  assert.equal(store.getInvoice('invoice-1').invoiceNumber, 'INV-001')
+  assert.equal(store.getInvoice('invoice-2').invoiceNumber, 'INV-001')
 
   store.addPrintHistory({
     id: 'print-1',
@@ -325,7 +382,10 @@ test('generates unique invoice numbers and updates print status', (t) => {
   assert.equal(store.setInvoicePrintStatus('invoice-status', 'printing'), true)
   assert.equal(store.setInvoicePrintStatus('invoice-status', 'failed'), true)
 
-  store.deleteInvoice('invoice-status')
+  assert.throws(
+    () => store.deleteInvoice('invoice-status'),
+    /Invoice deletion is disabled/
+  )
   const afterDelete = store.nextInvoiceNumber()
   assert.notEqual(afterDelete, first)
   assert.notEqual(afterDelete, second)
@@ -368,7 +428,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   )
 })
 
-test('legacy system printer rows survive migration to version 4', (t) => {
+test('legacy system printer rows survive migration to version 5', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'invoice-generator-test-'))
   let store
   t.after(() => {
@@ -400,7 +460,7 @@ test('legacy system printer rows survive migration to version 4', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 4, 'database migrated to version 4')
+  assert.equal(store.getVersion(), 5, 'database migrated to version 5')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')

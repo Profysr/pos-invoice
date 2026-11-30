@@ -1,4 +1,5 @@
 import { buildReceiptDocument, buildReceiptPreviewHtml } from '../../../shared/receipt.js'
+import { PRINT_CONFIG } from '../../../shared/paper.js'
 
 /** CSS px per dot at the preview's 96 dpi baseline (retail-print-kit uses 8px cells). */
 const CELL_PX = 8
@@ -22,8 +23,8 @@ function ReceiptPreview({
   printer = {},
   error = ''
 }) {
-  const paperWidthMm = Number(printer?.paperWidthMm) || 80
-  const characterWidth = Number(printer?.characterWidth) || 48
+  const paperWidthMm = Number(printer?.paperWidthMm) || PRINT_CONFIG.paperWidthMm
+  const characterWidth = Number(printer?.characterWidth) || PRINT_CONFIG.characterWidth
 
   let previewHtml = ''
   if (!error) {
