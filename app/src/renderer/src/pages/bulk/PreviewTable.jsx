@@ -68,13 +68,13 @@ export const PreviewTable = memo(function PreviewTable({
                       size="xs"
                     />
                   </Table.Td>
-                  <Table.Td>{entry.date ?? ''}</Table.Td>
-                  <Table.Td>{entry.trackingNumber ?? ''}</Table.Td>
-                  <Table.Td>{entry.service ?? ''}</Table.Td>
-                  <Table.Td>{entry.senderName ?? ''}</Table.Td>
+                  <Table.Td>{entry.date ?? '-'}</Table.Td>
+                  <Table.Td>{entry.trackingNumber ?? '-'}</Table.Td>
+                  <Table.Td>{entry.service ?? '-'}</Table.Td>
+                  <Table.Td>{entry.senderName ?? '-'}</Table.Td>
                   <Table.Td>{destination}</Table.Td>
-                  <Table.Td>{entry.expectedDeliveryDate ?? ''}</Table.Td>
-                  <Table.Td style={{ textAlign: 'right' }}>{entry.price ?? ''}</Table.Td>
+                  <Table.Td>{entry.expectedDeliveryDate ?? '-'}</Table.Td>
+                  <Table.Td style={{ textAlign: 'right' }}>{entry.price ?? '-'}</Table.Td>
                   <Table.Td>
                     <Group gap={4} justify="flex-end" wrap="nowrap">
                       {!result.isValid && (

@@ -33,6 +33,11 @@ export function useBulkPrinting(api) {
   const [batchNumber, setBatchNumber] = useState('')
   const cancelledRef = useRef(false)
 
+  // Per-row print queue: { rowNumber, entry, status: 'pending'|'printing'|'succeeded'|'failed', error, invoiceId }
+  const [printQueue, setPrintQueue] = useState([])
+  const [currentPrintingIndex, setCurrentPrintingIndex] = useState(-1)
+  const [printResults, setPrintResults] = useState([]) // final per-entry outcomes after completion
+
   const validRows = validation ? validation.rows.filter((r) => r.isValid) : []
   const selectedValidRows = validRows.filter((r) => selectedRowNumbers.has(r.rowNumber))
   const canPrint = selectedValidRows.length > 0 && status === 'idle'
@@ -235,6 +240,19 @@ export function useBulkPrinting(api) {
       setBatchId(null)
       cancelledRef.current = false
 
+      // Initialize the per-row print queue so the UI can show a live queue.
+      setPrintQueue(
+        selectedValidRows.map((r) => ({
+          rowNumber: r.rowNumber,
+          entry: r.entry,
+          status: 'pending',
+          error: undefined,
+          invoiceId: undefined
+        }))
+      )
+      setCurrentPrintingIndex(-1)
+      setPrintResults([])
+
       let cancelled
       try {
         const printer = await api.getPrinter()
@@ -247,18 +265,31 @@ export function useBulkPrinting(api) {
         }
 
         const entries = selectedValidRows.map((r) => r.entry)
+        const onProgress = (outcome) => {
+          setCurrentPrintingIndex(outcome.index)
+          setPrintQueue((prev) =>
+            prev.map((q, idx) => (idx === outcome.index ? { ...q, status: outcome.status, invoiceId: outcome.invoiceId, error: outcome.error } : q))
+          )
+          if (outcome.status === 'succeeded') {
+            setSucceededCount((c) => c + 1)
+          } else if (outcome.status === 'failed') {
+            setFailedCount((c) => c + 1)
+          }
+          setCurrentReceipt(outcome.index + 1)
+        }
+
         const result = await runBatchPrint({
           api,
           entries,
-          onCancelled: () => cancelledRef.current
+          onCancelled: () => cancelledRef.current,
+          onProgress
         })
         cancelled = result.cancelled
+        setPrintResults(result.results ?? [])
         if (!cancelled) {
           setBatchId(result.batchId)
           setBatchNumber(result.batchNumber || '')
           setCurrentReceipt(result.receiptIds.length)
-          setSucceededCount(result.succeeded)
-          setFailedCount(result.failed)
 
           const statusResult =
             result.failed === 0
@@ -299,6 +330,9 @@ export function useBulkPrinting(api) {
     progress,
     batchId,
     batchNumber,
+    printQueue,
+    currentPrintingIndex,
+    printResults,
     // Actions
     handleTemplateDownload,
     handleFileChange,

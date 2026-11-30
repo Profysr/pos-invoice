@@ -75,42 +75,54 @@ function isPrintResult(result) {
  * updateBatchProgress({batchId, status, successfulPrints, failedPrints}).
  * `onCancelled` is a cooperative flag the runner checks between receipts.
  */
-export async function runBatchPrint({ api, entries, onCancelled = () => false }) {
+export async function runBatchPrint({ api, entries, onCancelled = () => false, onProgress }) {
   const receiptIds = []
+  const results = [] // per-entry outcome: { index, entry, status, invoiceId, error }
   let succeeded = 0
   let failed = 0
 
   // 1. Save + print each invoice sequentially (printInvoice saves + prints atomically).
   for (let i = 0; i < entries.length; i++) {
-    if (onCancelled()) return { succeeded, failed, receiptIds, cancelled: true, batchId: null }
+    if (onCancelled()) return { succeeded, failed, receiptIds, results, cancelled: true, batchId: null }
 
     const entry = entries[i]
     const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
     const payload = buildInvoicePayload({ entry, index: i, invoiceId })
 
+    if (onProgress) onProgress({ index: i, entry, status: 'printing', invoiceId })
+
     let result
     try {
       result = await api.printInvoice(payload)
-    } catch {
+    } catch (error) {
       failed++
+      const outcome = { index: i, entry, status: 'failed', invoiceId, error: error instanceof Error ? error.message : String(error) }
+      results.push(outcome)
+      if (onProgress) onProgress(outcome)
       continue
     }
 
     if (!isPrintResult(result)) {
       failed++
+      const outcome = { index: i, entry, status: 'failed', invoiceId, error: 'Invalid print response' }
+      results.push(outcome)
+      if (onProgress) onProgress(outcome)
       continue
     }
 
     receiptIds.push(result.invoice.id)
     if (result.print.status === 'succeeded') {
       succeeded++
+      results.push({ index: i, entry, status: 'succeeded', invoiceId: result.invoice.id })
     } else {
       failed++
+      results.push({ index: i, entry, status: 'failed', invoiceId: result.invoice.id, error: result.print.message })
     }
+    if (onProgress) onProgress(results[results.length - 1])
   }
 
   if (receiptIds.length === 0) {
-    return { succeeded: 0, failed, receiptIds, cancelled: false, batchId: null }
+    return { succeeded: 0, failed, receiptIds, results, cancelled: false, batchId: null }
   }
 
   // 2. Create batch record once, after all invoices exist.
@@ -127,7 +139,7 @@ export async function runBatchPrint({ api, entries, onCancelled = () => false })
     failedPrints: failed
   })
 
-  return { succeeded, failed, receiptIds, cancelled: false, batchId: batch.id, batchNumber }
+  return { succeeded, failed, receiptIds, results, cancelled: false, batchId: batch.id, batchNumber }
 }
 
 /**

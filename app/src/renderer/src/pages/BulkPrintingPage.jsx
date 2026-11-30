@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { Button, Group, Menu, Modal, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
@@ -42,6 +42,9 @@ export default function BulkPrintingPage() {
     progress,
     batchId,
     batchNumber,
+    printQueue,
+    currentPrintingIndex,
+    printResults,
     // Actions
     handleTemplateDownload,
     handleFileChange,
@@ -58,6 +61,14 @@ export default function BulkPrintingPage() {
 
   const isPrinting = status === 'printing'
   const fileInputRef = useRef(null)
+  const printProgressRef = useRef(null)
+
+  // Scroll the print progress container into view when printing starts.
+  useEffect(() => {
+    if (isPrinting && printProgressRef.current) {
+      printProgressRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [isPrinting])
 
   const handleRemoveFileWithReset = useCallback(() => {
     handleRemoveFile()
@@ -331,7 +342,7 @@ export default function BulkPrintingPage() {
 
         {/* Printing progress */}
         {isPrinting && (
-          <Paper withBorder radius="md" p="md">
+          <Paper ref={printProgressRef} withBorder radius="md" p="md">
             <PrintProgress
               current={currentReceipt}
               total={totalReceipts}
@@ -340,7 +351,42 @@ export default function BulkPrintingPage() {
               progress={progress}
               status={status}
               onCancel={handleCancel}
+              printQueue={printQueue}
+              currentPrintingIndex={currentPrintingIndex}
             />
+          </Paper>
+        )}
+
+        {/* Failed rows panel: lists only the receipts that failed to print. */}
+        {(status === 'failed' || status === 'partially_failed') && printResults.length > 0 && (
+          <Paper withBorder radius="md" p="md" style={{ borderLeft: '3px solid #dc3545' }}>
+            <Stack gap="sm">
+              <Group justify="space-between" wrap="nowrap">
+                <Text fw={600} size="sm" color="red">
+                  Failed to print
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {printResults.filter((r) => r.status === 'failed').length} receipt(s)
+                </Text>
+              </Group>
+              <Stack gap="xs">
+                {printResults
+                  .filter((r) => r.status === 'failed')
+                  .map((result) => (
+                    <Paper key={result.rowNumber} p="xs" radius="sm" withBorder>
+                      <Group wrap="nowrap" align="flex-start" gap="xs">
+                        <Text size="xs" fw={600}>
+                          Row {result.rowNumber}
+                        </Text>
+                        <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }}>
+                          {result.entry.trackingNumber || '—'}
+                        </Text>
+                      </Group>
+                      <Text size="xs">{result.error || 'Print failed'}</Text>
+                    </Paper>
+                  ))}
+              </Stack>
+            </Stack>
           </Paper>
         )}
       </Stack>
