@@ -6,7 +6,8 @@ import {
   IconCloudUpload,
   IconFileTypeCsv,
   IconFileTypeXls,
-  IconPrinter
+  IconPrinter,
+  IconRefresh
 } from '@tabler/icons-react'
 import { parseMoneyToMinorUnits } from '../../../shared/invoice.js'
 import { NewInvoiceEditor } from './NewInvoicePage.jsx'
@@ -54,6 +55,7 @@ export default function BulkPrintingPage() {
     handleToggleAll,
     handleCancel,
     handlePrintAll,
+    handleRetryFailed,
     handleEditStart,
     handleEditSave,
     handleEditCancel
@@ -119,6 +121,19 @@ export default function BulkPrintingPage() {
       })
     }
   }, [handlePrintAll, succeededCount, failedCount, batchId, batchNumber])
+
+  const handleRetryFailedWithFeedback = useCallback(async () => {
+    const result = await handleRetryFailed(window.invoiceApi)
+    if (result?.error) {
+      notifications.show({ color: 'red', title: 'Retry failed', message: result.error })
+      return
+    }
+    notifications.show({
+      color: result.failed === 0 ? 'green' : 'orange',
+      title: 'Retry complete',
+      message: `${result.recovered} recovered • ${result.failed} still failing.`
+    })
+  }, [handleRetryFailed])
 
   // The entry currently being edited via the invoice form modal.
   const editingEntry = validation?.rows.find((r) => r.rowNumber === editingRowNumber)?.entry ?? null
@@ -372,9 +387,20 @@ export default function BulkPrintingPage() {
                   if (failedResults.length === 0) return null
                   return (
                     <Stack gap="sm" style={{ maxHeight: 300, overflowY: 'auto' }}>
-                      <Text fw={600} size="sm" color="red">
-                        Failed to print
-                      </Text>
+                      <Group justify="space-between" align="center">
+                        <Text fw={600} size="sm" color="red">
+                          Failed to print
+                        </Text>
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          color="orange"
+                          leftSection={<IconRefresh size={14} stroke={1.5} />}
+                          onClick={handleRetryFailedWithFeedback}
+                        >
+                          Retry Failed ({failedResults.length})
+                        </Button>
+                      </Group>
                       {failedResults.map((result) => (
                         <Paper
                           key={result.rowNumber}

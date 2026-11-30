@@ -144,7 +144,7 @@ function PrintHistoryPage() {
 
       const fileName = `${invoice.trackingNumber || invoice.invoiceNumber}.pdf`.replace(
         /[^a-zA-Z0-9._-]/g,
-        ''
+        '_'
       )
       const result = await window.invoiceApi.downloadPdf({ html, filename: fileName })
 
@@ -179,7 +179,7 @@ function PrintHistoryPage() {
         const html = buildReceiptPreviewHtml({ ops, profile })
         const fileName = `${receipt.trackingNumber || receipt.invoiceNumber}.pdf`.replace(
           /[^a-zA-Z0-9._-]/g,
-          ''
+          '_'
         )
         receipts.push({ html, receiptId: receipt.id, filename: fileName })
       }

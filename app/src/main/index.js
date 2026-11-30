@@ -7,6 +7,7 @@ import archiver from 'archiver'
 import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
+import { reprintBatch, retryFailedBatch } from './batch-printing.js'
 import { encodeReceipt, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
@@ -424,70 +425,15 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
-    const batch = database.getBatch(batchId)
-    if (!batch) throw new Error('Batch not found')
-
-    let success = 0
-    let failed = 0
-
-    for (const receipt of batch.receipts) {
-      try {
-        const printer = database.getPrinter('default')
-        if (!printer) throw new Error('No printer configured')
-        await sendReceipt(receipt, printer)
-        success++
-      } catch {
-        failed++
-      }
-    }
-
-    const status = failed === 0 ? 'completed' : success === 0 ? 'failed' : 'partially_failed'
-    database.updateBatchProgress(batchId, status, success, failed)
-    return { success, failed }
+    const printer = database.getPrinter('default')
+    if (!printer) throw new Error('No printer configured')
+    return reprintBatch({ database, batchId, printer, send: sendReceipt })
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    const batch = database.getBatch(batchId)
-    if (!batch) throw new Error('Batch not found')
-
     const printer = database.getPrinter('default')
     if (!printer) throw new Error('No printer configured')
-
-    const failedReceipts = batch.receipts.filter((r) => r.printStatus === 'failed')
-    let success = 0
-    let failed = 0
-
-    for (const receipt of failedReceipts) {
-      try {
-        database.setInvoicePrintStatus(receipt.id, 'printing')
-        await sendReceipt(receipt, printer)
-        database.recordPrintResult({
-          id: randomUUID(),
-          invoiceId: receipt.id,
-          printerId: printer.id,
-          printerName: printer.name,
-          connectionMethod: printer.connectionType,
-          status: 'succeeded'
-        })
-        success++
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        database.recordPrintResult({
-          id: randomUUID(),
-          invoiceId: receipt.id,
-          printerId: printer.id,
-          printerName: printer.name,
-          connectionMethod: printer.connectionType,
-          status: 'failed',
-          errorMessage: message
-        })
-        failed++
-      }
-    }
-
-    const status = failed === 0 ? 'completed' : success === 0 ? 'failed' : 'partially_failed'
-    database.updateBatchProgress(batchId, status, success, failed)
-    return { success, failed }
+    return retryFailedBatch({ database, batchId, printer, send: sendReceipt })
   })
 }
 

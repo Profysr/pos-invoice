@@ -996,10 +996,10 @@ export function createDatabaseStore(databasePath) {
       const receipts = links.map((link) => {
         const row = database.prepare('SELECT * FROM invoices WHERE id = ?').get(link.receipt_id)
         if (!row) return null
-        return {
-          ...mapInvoice(row),
-          printStatus: link.print_status
-        }
+        // The invoice row owns the print status: it is written by every print
+        // attempt. batch_receipts.print_status was never written and stayed at
+        // its 'pending' default, so it cannot be used to find failed receipts.
+        return mapInvoice(row)
       }).filter(Boolean)
       return {
         id: batch.id,
