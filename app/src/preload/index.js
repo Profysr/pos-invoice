@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('invoiceApi', {
   getPrinter: () => ipcRenderer.invoke('printer:get'),
   savePrinter: (values) => ipcRenderer.invoke('printer:save', values),
   testPrinter: (values) => ipcRenderer.invoke('printer:test', values),
+  getSpreadsheetTemplate: () => ipcRenderer.invoke('spreadsheet:template'),
+  parseSpreadsheet: (buffer) => ipcRenderer.invoke('spreadsheet:parse', { buffer }),
   listInvoices: (options) => ipcRenderer.invoke('invoice:list', options),
   getInvoice: (id) => ipcRenderer.invoke('invoice:get', id),
   deleteInvoice: (id) => ipcRenderer.invoke('invoice:delete', id),

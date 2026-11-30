@@ -9,6 +9,7 @@ import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
 import { encodeReceipt, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, sendBytes } from './printer-transport.js'
+import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
 import { defaultPrinterProfile } from '../shared/paper.js'
 
 const { autoUpdater } = updater
@@ -194,6 +195,14 @@ function registerIpcHandlers() {
     return database.getCompany() || defaultCompany()
   }
 
+  // Bulk imports have no reference-number column: the app generates one
+  // (INV-2026-0001) for every row that does not carry its own.
+  function withInvoiceNumber(invoice) {
+    if (!invoice) return invoice
+    if (String(invoice.invoiceNumber ?? '').trim()) return invoice
+    return { ...invoice, invoiceNumber: database.nextInvoiceNumber() }
+  }
+
   ipcMain.handle('invoice:bootstrap', async () => {
     const company = companyRecord()
     const printer = database.getPrinter('default')
@@ -206,6 +215,10 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('printer:get', () => database.getPrinter('default') || defaultPrinter())
+
+  // Bulk printing: spreadsheet template + .xlsx import.
+  ipcMain.handle('spreadsheet:template', () => buildTemplateBuffer())
+  ipcMain.handle('spreadsheet:parse', (_event, payload) => parseSpreadsheet(payload?.buffer))
 
   ipcMain.handle('printer:save', (_event, values) =>
     database.savePrinter({ ...values, id: 'default' })
@@ -248,7 +261,7 @@ function registerIpcHandlers() {
   ipcMain.handle('invoice:delete', (_event, id) => ({ deleted: database.deleteInvoice(id) }))
 
   ipcMain.handle('invoice:print', async (_event, payload) => {
-    const saved = database.saveInvoice(payload.invoice, payload.items)
+    const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     database.setInvoicePrintStatus(saved.id, 'printing')
 
     // The renderer fetches the printer configuration once per batch and passes it
@@ -324,7 +337,7 @@ function registerIpcHandlers() {
   // Save an invoice without printing. Used by bulk printing so receipts can be
   // stored first, edited if needed, and printed later (including crash recovery).
   ipcMain.handle('invoice:save', async (_event, payload) => {
-    const saved = database.saveInvoice(payload.invoice, payload.items)
+    const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     return {
       invoice: database.getInvoice(saved.id)
     }
