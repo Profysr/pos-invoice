@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { Button, Group, Menu, Modal, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
+import { Button, Group, Menu, Modal, Paper, Progress, Stack, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
   IconChevronDown,
@@ -340,53 +340,65 @@ export default function BulkPrintingPage() {
           </Paper>
         )}
 
-        {/* Printing progress */}
-        {isPrinting && (
-          <Paper ref={printProgressRef} withBorder radius="md" p="md">
-            <PrintProgress
-              current={currentReceipt}
-              total={totalReceipts}
-              succeeded={succeededCount}
-              failed={failedCount}
-              progress={progress}
-              status={status}
-              onCancel={handleCancel}
-              printQueue={printQueue}
-              currentPrintingIndex={currentPrintingIndex}
-            />
-          </Paper>
-        )}
+        {/* Print results: shows the live queue while printing, then the summary + failed rows when done. */}
+        {status !== 'idle' && (
+          <Paper ref={printProgressRef} withBorder radius="md" p="md" style={{ overflowY: 'auto' }}>
+            {status === 'printing' ? (
+              <PrintProgress
+                current={currentReceipt}
+                total={totalReceipts}
+                succeeded={succeededCount}
+                failed={failedCount}
+                progress={progress}
+                status={status}
+                onCancel={handleCancel}
+                printQueue={printQueue}
+                currentPrintingIndex={currentPrintingIndex}
+              />
+            ) : (
+              <Stack gap="sm">
+                <Group justify="space-between" wrap="nowrap">
+                  <Text fw={600} size="sm">
+                    Print results
+                  </Text>
+                  <Text size="sm">
+                    {succeededCount} of {totalReceipts} printed
+                  </Text>
+                </Group>
+                <Progress value={100} />
 
-        {/* Failed rows panel: lists only the receipts that failed to print. */}
-        {(status === 'failed' || status === 'partially_failed') && printResults.length > 0 && (
-          <Paper withBorder radius="md" p="md" style={{ borderLeft: '3px solid #dc3545' }}>
-            <Stack gap="sm">
-              <Group justify="space-between" wrap="nowrap">
-                <Text fw={600} size="sm" color="red">
-                  Failed to print
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {printResults.filter((r) => r.status === 'failed').length} receipt(s)
-                </Text>
-              </Group>
-              <Stack gap="xs">
-                {printResults
-                  .filter((r) => r.status === 'failed')
-                  .map((result) => (
-                    <Paper key={result.rowNumber} p="xs" radius="sm" withBorder>
-                      <Group wrap="nowrap" align="flex-start" gap="xs">
-                        <Text size="xs" fw={600}>
-                          Row {result.rowNumber}
-                        </Text>
-                        <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }}>
-                          {result.entry.trackingNumber || '—'}
-                        </Text>
-                      </Group>
-                      <Text size="xs">{result.error || 'Print failed'}</Text>
-                    </Paper>
-                  ))}
+                {(() => {
+                  const failedResults = printResults.filter((r) => r.status === 'failed')
+                  if (failedResults.length === 0) return null
+                  return (
+                    <Stack gap="sm" style={{ maxHeight: 300, overflowY: 'auto' }}>
+                      <Text fw={600} size="sm" color="red">
+                        Failed to print
+                      </Text>
+                      {failedResults.map((result) => (
+                        <Paper
+                          key={result.rowNumber}
+                          p="xs"
+                          radius="sm"
+                          withBorder
+                          style={{ borderLeft: '3px solid #dc3545' }}
+                        >
+                          <Group wrap="nowrap" align="flex-start" gap="xs">
+                            <Text size="xs" fw={600}>
+                              Row {result.rowNumber}
+                            </Text>
+                            <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }}>
+                              {result.entry.trackingNumber || '—'}
+                            </Text>
+                          </Group>
+                          <Text size="xs">{result.error || 'Print failed'}</Text>
+                        </Paper>
+                      ))}
+                    </Stack>
+                  )
+                })()}
               </Stack>
-            </Stack>
+            )}
           </Paper>
         )}
       </Stack>
