@@ -1,7 +1,30 @@
 import { ok, strictEqual, deepStrictEqual } from 'node:assert/strict'
 import test from 'node:test'
 import { parseCsv, unquote } from '../src/renderer/src/pages/bulk/csv.js'
-import { validateCsvImport, buildCsvTemplate } from '../src/renderer/src/pages/bulk/validation.js'
+import {
+  validateCsvImport,
+  buildCsvTemplate,
+  normalizeEntry,
+  parseWeight,
+  formatWeight
+} from '../src/renderer/src/pages/bulk/validation.js'
+import { BULK_TEMPLATE_HEADERS, REQUIRED_FIELDS } from '../src/shared/bulk-template.js'
+
+const VALID_ROW = {
+  date: '2026-01-01',
+  time: '10:00',
+  trackingNumber: 'T1',
+  price: '10.00',
+  service: 'Prepaid Mail',
+  senderName: 'S',
+  senderStreet: 'St',
+  senderCity: 'C',
+  senderState: 'TX',
+  senderZip: '77036',
+  destCity: 'DC',
+  destState: 'NY',
+  destZip: '06810'
+}
 
 test('parseCsv: empty input returns empty headers and rows', () => {
   const result = parseCsv('')
@@ -36,14 +59,14 @@ test('parseCsv: ignores trailing empty lines', () => {
   strictEqual(result.rows.length, 1)
 })
 
-test('unquote: returns plain value unchanged when not quoted', () => {
+test('unquote: returns plain value unchanged when unquoted', () => {
   strictEqual(unquote('plain'), 'plain')
 })
 
-test('buildCsvTemplate: returns header row only', () => {
+test('buildCsvTemplate: same columns as the spreadsheet, same order', () => {
   const template = buildCsvTemplate()
-  ok(template.startsWith('invoiceNumber,date,time,'))
-  ok(!template.includes('\n\n'))
+  strictEqual(template.trim(), BULK_TEMPLATE_HEADERS.join(','))
+  ok(template.startsWith('date,time,trackingNumber,price,service,'))
 })
 
 test('validateCsvImport: flags missing required columns', () => {
@@ -58,81 +81,25 @@ test('validateCsvImport: flags missing required columns', () => {
 
 test('validateCsvImport: flags missing required fields per row', () => {
   const result = validateCsvImport({
-    headers: [
-      'invoiceNumber',
-      'date',
-      'time',
-      'trackingNumber',
-      'price',
-      'service',
-      'senderName',
-      'senderStreet',
-      'senderCity',
-      'senderState',
-      'senderZip',
-      'destCity',
-      'destState',
-      'destZip'
-    ],
-    rows: [
-      {
-        invoiceNumber: '',
-        date: '2026-01-01',
-        time: '10:00',
-        trackingNumber: 'T1',
-        price: '10.00',
-        service: 'Prepaid Mail',
-        senderName: 'S',
-        senderStreet: 'St',
-        senderCity: 'C',
-        senderState: 'ST',
-        senderZip: '1',
-        destCity: 'DC',
-        destState: 'DS',
-        destZip: '2'
-      }
-    ]
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, trackingNumber: '' }]
   })
   strictEqual(result.rows[0].isValid, false)
-  ok(result.rows[0].errors.some((e) => e.includes('invoiceNumber is required')))
+  ok(result.rows[0].errors.some((e) => e.includes('trackingNumber is required')))
+})
+
+test('validateCsvImport: invoice number is optional (the app generates it)', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [VALID_ROW]
+  })
+  strictEqual(result.rows[0].isValid, true)
 })
 
 test('validateCsvImport: flags invalid price', () => {
   const result = validateCsvImport({
-    headers: [
-      'invoiceNumber',
-      'date',
-      'time',
-      'trackingNumber',
-      'price',
-      'service',
-      'senderName',
-      'senderStreet',
-      'senderCity',
-      'senderState',
-      'senderZip',
-      'destCity',
-      'destState',
-      'destZip'
-    ],
-    rows: [
-      {
-        invoiceNumber: 'INV-1',
-        date: '2026-01-01',
-        time: '10:00',
-        trackingNumber: 'T1',
-        price: 'abc',
-        service: 'Prepaid Mail',
-        senderName: 'S',
-        senderStreet: 'St',
-        senderCity: 'C',
-        senderState: 'ST',
-        senderZip: '1',
-        destCity: 'DC',
-        destState: 'DS',
-        destZip: '2'
-      }
-    ]
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, price: 'abc' }]
   })
   strictEqual(result.rows[0].isValid, false)
   ok(result.rows[0].errors.some((e) => e.includes('Price')))
@@ -140,81 +107,73 @@ test('validateCsvImport: flags invalid price', () => {
 
 test('validateCsvImport: flags invalid tracking number', () => {
   const result = validateCsvImport({
-    headers: [
-      'invoiceNumber',
-      'date',
-      'time',
-      'trackingNumber',
-      'price',
-      'service',
-      'senderName',
-      'senderStreet',
-      'senderCity',
-      'senderState',
-      'senderZip',
-      'destCity',
-      'destState',
-      'destZip'
-    ],
-    rows: [
-      {
-        invoiceNumber: 'INV-1',
-        date: '2026-01-01',
-        time: '10:00',
-        trackingNumber: 'T-1',
-        price: '10.00',
-        service: 'Prepaid Mail',
-        senderName: 'S',
-        senderStreet: 'St',
-        senderCity: 'C',
-        senderState: 'ST',
-        senderZip: '1',
-        destCity: 'DC',
-        destState: 'DS',
-        destZip: '2'
-      }
-    ]
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, trackingNumber: 'T-1' }]
   })
   strictEqual(result.rows[0].isValid, false)
   ok(result.rows[0].errors.some((e) => e.includes('Tracking')))
 })
 
-test('validateCsvImport: flags duplicate invoice numbers within the CSV', () => {
-  const base = {
-    date: '2026-01-01',
-    time: '10:00',
-    trackingNumber: 'T1',
-    price: '10.00',
-    service: 'Prepaid Mail',
-    senderName: 'S',
-    senderStreet: 'St',
-    senderCity: 'C',
-    senderState: 'ST',
-    senderZip: '1',
-    destCity: 'DC',
-    destState: 'DS',
-    destZip: '2'
-  }
+test('validateCsvImport: flags a bad date format', () => {
   const result = validateCsvImport({
-    headers: [
-      'invoiceNumber',
-      'date',
-      'time',
-      'trackingNumber',
-      'price',
-      'service',
-      'senderName',
-      'senderStreet',
-      'senderCity',
-      'senderState',
-      'senderZip',
-      'destCity',
-      'destState',
-      'destZip'
-    ],
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, date: '8/10/2026' }]
+  })
+  strictEqual(result.rows[0].isValid, false)
+  ok(result.rows[0].errors.some((e) => e.includes('Date must be written as yyyy-mm-dd')))
+})
+
+test('validateCsvImport: flags a bad time format', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, time: '10 am' }]
+  })
+  strictEqual(result.rows[0].isValid, false)
+  ok(result.rows[0].errors.some((e) => e.includes('Time must be written as h:mm')))
+})
+
+test('validateCsvImport: flags an unknown state', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, destState: 'ZZ' }]
+  })
+  strictEqual(result.rows[0].isValid, false)
+  ok(result.rows[0].errors.some((e) => e.includes('Destination state')))
+})
+
+test('validateCsvImport: accepts a full state name and normalizes it', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, destState: 'Texas' }]
+  })
+  strictEqual(result.rows[0].isValid, true)
+  strictEqual(result.rows[0].entry.destState, 'TX')
+})
+
+test('validateCsvImport: flags a malformed ZIP', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, destZip: '681' }]
+  })
+  strictEqual(result.rows[0].isValid, false)
+  ok(result.rows[0].errors.some((e) => e.includes('Destination ZIP')))
+})
+
+test('validateCsvImport: flags a bad weight', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, weight: '14 kg' }]
+  })
+  strictEqual(result.rows[0].isValid, false)
+  ok(result.rows[0].errors.some((e) => e.includes('Weight must look like')))
+})
+
+test('validateCsvImport: flags duplicate invoice numbers within the file', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
     rows: [
-      { ...base, invoiceNumber: 'INV-1' },
-      { ...base, invoiceNumber: 'INV-1' }
+      { ...VALID_ROW, invoiceNumber: 'INV-1' },
+      { ...VALID_ROW, invoiceNumber: 'INV-1' }
     ]
   })
   strictEqual(result.rows[0].duplicate, false)
@@ -223,42 +182,9 @@ test('validateCsvImport: flags duplicate invoice numbers within the CSV', () => 
 })
 
 test('validateCsvImport: valid import returns all rows valid', () => {
-  const base = {
-    date: '2026-01-01',
-    time: '10:00',
-    trackingNumber: 'T1',
-    price: '10.00',
-    service: 'Prepaid Mail',
-    senderName: 'S',
-    senderStreet: 'St',
-    senderCity: 'C',
-    senderState: 'ST',
-    senderZip: '1',
-    destCity: 'DC',
-    destState: 'DS',
-    destZip: '2'
-  }
   const result = validateCsvImport({
-    headers: [
-      'invoiceNumber',
-      'date',
-      'time',
-      'trackingNumber',
-      'price',
-      'service',
-      'senderName',
-      'senderStreet',
-      'senderCity',
-      'senderState',
-      'senderZip',
-      'destCity',
-      'destState',
-      'destZip'
-    ],
-    rows: [
-      { ...base, invoiceNumber: 'INV-1' },
-      { ...base, invoiceNumber: 'INV-2' }
-    ]
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [VALID_ROW, { ...VALID_ROW }]
   })
   strictEqual(result.valid, true)
   strictEqual(result.rows[0].isValid, true)
@@ -267,22 +193,7 @@ test('validateCsvImport: valid import returns all rows valid', () => {
 
 test('validateCsvImport: zero rows with valid headers returns no row errors', () => {
   const result = validateCsvImport({
-    headers: [
-      'invoiceNumber',
-      'date',
-      'time',
-      'trackingNumber',
-      'price',
-      'service',
-      'senderName',
-      'senderStreet',
-      'senderCity',
-      'senderState',
-      'senderZip',
-      'destCity',
-      'destState',
-      'destZip'
-    ],
+    headers: BULK_TEMPLATE_HEADERS,
     rows: []
   })
   strictEqual(result.valid, true)
@@ -290,46 +201,47 @@ test('validateCsvImport: zero rows with valid headers returns no row errors', ()
 })
 
 test('validateCsvImport: truncates rows beyond maxRows and warns', () => {
-  const base = {
-    date: '2026-01-01',
-    time: '10:00',
-    trackingNumber: 'T1',
-    price: '10.00',
-    service: 'Prepaid Mail',
-    senderName: 'S',
-    senderStreet: 'St',
-    senderCity: 'C',
-    senderState: 'ST',
-    senderZip: '1',
-    destCity: 'DC',
-    destState: 'DS',
-    destZip: '2'
-  }
   const rows = []
   for (let i = 1; i <= 103; i++) {
-    rows.push({ ...base, invoiceNumber: `INV-${i}` })
+    rows.push({ ...VALID_ROW, invoiceNumber: `INV-${i}` })
   }
   const result = validateCsvImport({
-    headers: [
-      'invoiceNumber',
-      'date',
-      'time',
-      'trackingNumber',
-      'price',
-      'service',
-      'senderName',
-      'senderStreet',
-      'senderCity',
-      'senderState',
-      'senderZip',
-      'destCity',
-      'destState',
-      'destZip'
-    ],
+    headers: BULK_TEMPLATE_HEADERS,
     rows,
     maxRows: 100
   })
   strictEqual(result.truncated, true)
   strictEqual(result.rows.length, 100)
   ok(result.warnings.some((w) => w.includes('only the first 100 are kept')))
+})
+
+test('validateCsvImport: legacy files with weightLb / weightOz still import', () => {
+  const legacyHeaders = REQUIRED_FIELDS.concat(['weightLb', 'weightOz'])
+  const result = validateCsvImport({
+    headers: legacyHeaders,
+    rows: [{ ...VALID_ROW, weightLb: '14', weightOz: '6' }]
+  })
+  strictEqual(result.rows[0].isValid, true)
+  strictEqual(result.rows[0].entry.weight, '14 lb 6 oz')
+})
+
+test('normalizeEntry: empty date and time default to today and now', () => {
+  const entry = normalizeEntry({ ...VALID_ROW, date: '', time: '' })
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(entry.date))
+  ok(/^\d{1,2}:\d{2}$/.test(entry.time))
+})
+
+test('parseWeight: splits pounds and ounces', () => {
+  deepStrictEqual(parseWeight('14 lb 6 oz'), { weightLb: '14', weightOz: '6' })
+  deepStrictEqual(parseWeight('14 lb'), { weightLb: '14', weightOz: '' })
+  deepStrictEqual(parseWeight('6 oz'), { weightLb: '', weightOz: '6' })
+  deepStrictEqual(parseWeight('14'), { weightLb: '14', weightOz: '' })
+  deepStrictEqual(parseWeight(''), { weightLb: '', weightOz: '' })
+  strictEqual(parseWeight('14 kg'), null)
+})
+
+test('formatWeight: builds the stored package weight', () => {
+  strictEqual(formatWeight('14', '6'), '14 lb 6 oz')
+  strictEqual(formatWeight('14', ''), '14 lb')
+  strictEqual(formatWeight('', ''), '')
 })

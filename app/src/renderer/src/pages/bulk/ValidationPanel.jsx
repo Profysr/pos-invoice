@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { Button, Group, Paper, Stack, Text } from '@mantine/core'
-import { IconAlertCircle, IconCheck } from '@tabler/icons-react'
+import { IconAlertCircle, IconCheck, IconInfoCircle } from '@tabler/icons-react'
 
 export const ValidationPanel = memo(function ValidationPanel({ validation }) {
   if (!validation) return null
@@ -39,6 +39,37 @@ export const ValidationPanel = memo(function ValidationPanel({ validation }) {
           </Group>
         </Group>
       </Paper>
+
+      {/* File-level problems: unreadable file, missing columns, truncated rows. */}
+      {validation.errors?.map((error) => (
+        <Paper
+          key={error}
+          withBorder
+          p="sm"
+          radius="sm"
+          style={{ borderLeft: '3px solid #dc3545' }}
+        >
+          <Group gap="xs" wrap="nowrap" align="flex-start">
+            <IconAlertCircle size={16} stroke={1.5} color="#dc3545" style={{ flexShrink: 0 }} />
+            <Text size="xs">{error}</Text>
+          </Group>
+        </Paper>
+      ))}
+
+      {validation.warnings?.map((warning) => (
+        <Paper
+          key={warning}
+          withBorder
+          p="sm"
+          radius="sm"
+          style={{ borderLeft: '3px solid #f08c00' }}
+        >
+          <Group gap="xs" wrap="nowrap" align="flex-start">
+            <IconInfoCircle size={16} stroke={1.5} color="#f08c00" style={{ flexShrink: 0 }} />
+            <Text size="xs">{warning}</Text>
+          </Group>
+        </Paper>
+      ))}
 
       {invalidRows.length > 0 && (
         <Paper withBorder p="md" radius="sm" style={{ overflow: 'auto', maxHeight: 200 }}>

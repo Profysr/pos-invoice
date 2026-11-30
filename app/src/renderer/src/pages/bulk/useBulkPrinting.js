@@ -3,17 +3,21 @@ import { parseCsv } from './csv.js'
 import {
   validateCsvImport,
   buildCsvTemplate,
-  REQUIRED_FIELDS,
-  requiredValue,
-  isValidPrice,
-  isValidTracking
+  formatWeight,
+  REQUIRED_FIELDS
 } from './validation.js'
+import { formatSenderContact } from '../../../../shared/invoice.js'
 import { runBatchPrint } from './runBatch.js'
+
+// .xlsx / .xlsm are read by the main process; everything else is treated as CSV.
+function isSpreadsheet(fileName) {
+  return /\.xlsx?$/i.test(String(fileName ?? ''))
+}
 
 // Two grouped state objects:
 //   csv: file selection, parsing, validation, per-row selection
 //   print: printing lifecycle (status, current/total, succeeded/failed)
-export function useBulkPrinting() {
+export function useBulkPrinting(api) {
   // --- CSV / validation state ---
   const [csvFile, setCsvFile] = useState(null)
   const [fileName, setFileName] = useState('')
@@ -39,34 +43,75 @@ export function useBulkPrinting() {
   const canPrint = selectedValidRows.length > 0 && status === 'idle'
   const progress = totalReceipts > 0 ? Math.round((currentReceipt / totalReceipts) * 100) : 0
 
-  const handleTemplateDownload = useCallback(() => {
-    const content = buildCsvTemplate()
-    const blob = new Blob([content], { type: 'text/csv' })
+  const downloadBlob = useCallback((blob, fileName) => {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'batch-print-template.csv'
+    a.download = fileName
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
   }, [])
 
-  const processFile = useCallback(async (file) => {
-    const text = await file.text()
-    const parsedResult = parseCsv(text)
-    setParsed(parsedResult)
+  // Same columns in both formats — only the file format differs.
+  const handleTemplateDownload = useCallback(
+    async (format = 'xlsx') => {
+      if (format === 'csv') {
+        downloadBlob(
+          new Blob([buildCsvTemplate()], { type: 'text/csv' }),
+          'batch-print-template.csv'
+        )
+        return
+      }
+      const buffer = await api.getSpreadsheetTemplate()
+      downloadBlob(
+        new Blob([buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        }),
+        'batch-print-template.xlsx'
+      )
+    },
+    [api, downloadBlob]
+  )
 
-    const validationResult = validateCsvImport(parsedResult)
-    setValidation(validationResult)
+  const processFile = useCallback(
+    async (file) => {
+      let parsedResult
+      try {
+        if (isSpreadsheet(file.name)) {
+          const buffer = await file.arrayBuffer()
+          parsedResult = await api.parseSpreadsheet(buffer)
+        } else {
+          parsedResult = parseCsv(await file.text())
+        }
+      } catch (error) {
+        setParsed({ headers: [], rows: [] })
+        setValidation({
+          valid: false,
+          errors: [error instanceof Error ? error.message : String(error)],
+          warnings: [],
+          rows: [],
+          truncated: false
+        })
+        setSelectedRowNumbers(new Set())
+        return
+      }
 
-    if (validationResult.valid) {
-      const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
-      setSelectedRowNumbers(allRowNumbers)
-    } else {
-      setSelectedRowNumbers(new Set())
-    }
-  }, [])
+      setParsed(parsedResult)
+
+      const validationResult = validateCsvImport(parsedResult)
+      setValidation(validationResult)
+
+      if (validationResult.valid) {
+        const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
+        setSelectedRowNumbers(allRowNumbers)
+      } else {
+        setSelectedRowNumbers(new Set())
+      }
+    },
+    [api]
+  )
 
   const handleFileChange = useCallback(
     (event) => {
@@ -129,23 +174,30 @@ export function useBulkPrinting() {
         if (!prev) return prev
         const row = prev.rows.find((r) => r.rowNumber === rowNumber)
         if (!row) return prev
+
         const updatedEntry = { ...row.entry, ...values }
-        // Re-validate this single row so validity reflects the edits.
-        const errors = []
-        REQUIRED_FIELDS.forEach((field) => {
-          if (!requiredValue(updatedEntry[field])) {
-            errors.push(`${field} is required`)
-          }
+        // The form edits pounds/ounces and the contact parts; the imported row
+        // keeps them as single strings.
+        updatedEntry.weight = formatWeight(updatedEntry.weightLb, updatedEntry.weightOz)
+        const contactParts = [
+          updatedEntry.senderContactArea,
+          updatedEntry.senderContactPrefix,
+          updatedEntry.senderContactLine
+        ].some((part) => String(part ?? '').trim())
+        if (contactParts) updatedEntry.senderContact = formatSenderContact(updatedEntry)
+
+        // Re-validate through the importer so an edited row is held to exactly
+        // the same rules as an imported one.
+        const result = validateCsvImport({
+          headers: prev.headers ?? REQUIRED_FIELDS,
+          rows: [updatedEntry]
         })
-        if (!isValidPrice(updatedEntry.price)) {
-          errors.push('Price must be a non-negative amount with up to two decimals')
-        }
-        if (!isValidTracking(updatedEntry.trackingNumber)) {
-          errors.push('Tracking number may only contain letters and digits')
-        }
+        const checked = result.rows[0]
+        const errors = checked?.errors ?? []
+
         const nextRows = prev.rows.map((r) =>
           r.rowNumber === rowNumber
-            ? { ...r, entry: updatedEntry, errors, isValid: errors.length === 0 }
+            ? { ...r, entry: checked?.entry ?? updatedEntry, errors, isValid: errors.length === 0 }
             : r
         )
         return { ...prev, rows: nextRows }

@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useForm } from '@mantine/form'
-import { Button, Group, Modal, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
+import { Button, Group, Menu, Modal, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconCloudUpload, IconFileTypeCsv, IconPrinter } from '@tabler/icons-react'
+import {
+  IconChevronDown,
+  IconCloudUpload,
+  IconFileTypeCsv,
+  IconFileTypeXls,
+  IconPrinter
+} from '@tabler/icons-react'
+import { splitSenderContact } from '../../../shared/invoice.js'
 import InvoiceForm from '../invoice/InvoiceForm.jsx'
 import { useBulkPrinting } from './bulk/useBulkPrinting.js'
 import { PreviewTable } from './bulk/PreviewTable.jsx'
@@ -60,6 +67,21 @@ export default function BulkPrintingPage() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }, [handleRemoveFile])
 
+  const handleTemplateDownloadWithFeedback = useCallback(
+    async (format) => {
+      try {
+        await handleTemplateDownload(format)
+      } catch (error) {
+        notifications.show({
+          color: 'red',
+          title: 'Template download failed',
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }
+    },
+    [handleTemplateDownload]
+  )
+
   const handlePrintAllWithFeedback = useCallback(async () => {
     const result = await handlePrintAll(window.invoiceApi)
     if (result?.error) {
@@ -92,12 +114,24 @@ export default function BulkPrintingPage() {
   // The entry currently being edited via the invoice form modal.
   const editingEntry = validation?.rows.find((r) => r.rowNumber === editingRowNumber)?.entry ?? null
 
+  // The form edits the contact in three parts and the weight in lb/oz, while
+  // the imported row keeps both as single strings.
+  const editingFormValues = useMemo(() => {
+    if (!editingEntry) return null
+    return {
+      ...editingEntry,
+      ...splitSenderContact(editingEntry.senderContact),
+      weightLb: editingEntry.weightLb ?? '',
+      weightOz: editingEntry.weightOz ?? ''
+    }
+  }, [editingEntry])
+
   // Keep the modal form in sync with the row being edited.
   useEffect(() => {
-    if (editingEntry) {
-      editForm.setInitialValues(editingEntry)
+    if (editingFormValues) {
+      editForm.setInitialValues(editingFormValues)
     }
-  }, [editingEntry, editForm])
+  }, [editingFormValues, editForm])
 
   const handleEditModalSave = useCallback(() => {
     if (!editingRowNumber) return
@@ -128,16 +162,34 @@ export default function BulkPrintingPage() {
             </Text>
           </Stack>
 
-          <Button
-            variant="light"
-            color="gray"
-            size="sm"
-            leftSection={<IconCloudUpload size={16} />}
-            onClick={handleTemplateDownload}
-            disabled={isPrinting}
-          >
-            Download CSV Template
-          </Button>
+          <Menu shadow="md" width={220} position="bottom-end" disabled={isPrinting}>
+            <Menu.Target>
+              <Button
+                variant="light"
+                color="gray"
+                size="sm"
+                leftSection={<IconCloudUpload size={16} />}
+                rightSection={<IconChevronDown size={14} />}
+              >
+                Download Template
+              </Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>Choose a format</Menu.Label>
+              <Menu.Item
+                leftSection={<IconFileTypeXls size={16} />}
+                onClick={() => handleTemplateDownloadWithFeedback('xlsx')}
+              >
+                Excel spreadsheet (.xlsx)
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<IconFileTypeCsv size={16} />}
+                onClick={() => handleTemplateDownloadWithFeedback('csv')}
+              >
+                CSV file (.csv)
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         </Group>
 
         {/* Upload card */}
@@ -160,7 +212,7 @@ export default function BulkPrintingPage() {
 
             <Stack align="center" gap={4}>
               <Text fw={600} size="sm">
-                {csvFile ? 'CSV file selected' : 'Upload your CSV file'}
+                {csvFile ? 'File selected' : 'Upload your file'}
               </Text>
               <Text size="xs" c="dimmed" ta="center">
                 Drag and drop your file here, or browse from your computer.
@@ -170,7 +222,7 @@ export default function BulkPrintingPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept=".xlsx,.xlsm,.csv,text/csv"
               onChange={handleFileChange}
               disabled={isPrinting}
               hidden
@@ -190,7 +242,11 @@ export default function BulkPrintingPage() {
                 <Group justify="space-between" wrap="nowrap">
                   <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                     <ThemeIcon variant="light" color="green" size="lg">
-                      <IconFileTypeCsv size={20} />
+                      {/\.xlsx?$/i.test(fileName) ? (
+                        <IconFileTypeXls size={20} />
+                      ) : (
+                        <IconFileTypeCsv size={20} />
+                      )}
                     </ThemeIcon>
                     <Stack gap={2} style={{ minWidth: 0 }}>
                       <Text size="sm" fw={600} truncate>
@@ -216,7 +272,7 @@ export default function BulkPrintingPage() {
             )}
 
             <Text size="xs" c="dimmed">
-              Supported format: CSV
+              Supported formats: Excel (.xlsx) and CSV — same columns in both
             </Text>
           </Stack>
         </Paper>

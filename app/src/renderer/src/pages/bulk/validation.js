@@ -115,6 +115,7 @@ export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH 
       valid: false,
       errors: [`Missing required columns: ${missing.join(', ')}`],
       warnings: [],
+      headers,
       rows: [],
       truncated: false
     }
@@ -212,6 +213,7 @@ export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH 
     valid: !hasErrors,
     errors: [],
     warnings,
+    headers,
     rows: results,
     truncated
   }
