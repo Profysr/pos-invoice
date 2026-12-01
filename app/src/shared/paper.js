@@ -4,7 +4,8 @@
 export const PRINT_CONFIG = {
   paperWidthMm: 80,
   printableWidthMm: 72,
-  characterWidth: 48
+  characterWidth: 48,
+  font: 'a'
 }
 
 export const PAPER_PRESETS = {

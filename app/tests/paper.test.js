@@ -6,7 +6,8 @@ test('derives the printable width and character grid from the paper width', () =
   assert.deepEqual(paperPreset(80), {
     paperWidthMm: 80,
     printableWidthMm: 72,
-    characterWidth: 48
+    characterWidth: 48,
+    font: 'a'
   })
 })
 

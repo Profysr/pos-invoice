@@ -41,6 +41,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
       cutAfterPrint: initialData.cutAfterPrint ?? true,
       partialCut: initialData.partialCut ?? false,
       feedLinesAfterPrint: initialData.feedLinesAfterPrint ?? 2,
+      font: initialData.font ?? 'a',
       timeoutMs: Number(initialData.timeoutMs) || 5000
     }
   })
@@ -75,6 +76,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
   const buildProfile = (values) => ({
     ...values,
     ...PRINT_CONFIG,
+    font: values.font,
     partialCut: values.partialCut === true || values.partialCut === 'true',
     ...(values.connectionType === 'network'
       ? {
@@ -237,6 +239,24 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
             ]}
             key={form.key('partialCut')}
             {...form.getInputProps('partialCut')}
+          />
+        </Box>
+
+        <Box>
+          <Text fw={600} size="sm" mb="xs">
+            Receipt font
+          </Text>
+          <Text size="xs" c="dimmed">
+            Font A is larger (48 chars/line). Font B is smaller (64 chars/line) for a more compact receipt.
+          </Text>
+          <Select
+            label="Receipt font"
+            data={[
+              { value: 'a', label: 'Font A (larger)' },
+              { value: 'b', label: 'Font B (smaller)' }
+            ]}
+            key={form.key('font')}
+            {...form.getInputProps('font')}
           />
         </Box>
 

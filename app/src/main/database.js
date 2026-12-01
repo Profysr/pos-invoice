@@ -242,6 +242,13 @@ const migrations = [
       -- Partial vs full cut preference, stored alongside cut_after_print.
       ALTER TABLE printer_profiles ADD COLUMN partial_cut INTEGER NOT NULL DEFAULT 0 CHECK (partial_cut IN (0, 1));
     `
+  },
+  {
+    version: 7,
+    sql: `
+      -- Receipt font selection (Font A / Font B), persisted per printer profile.
+      ALTER TABLE printer_profiles ADD COLUMN font TEXT NOT NULL DEFAULT 'a' CHECK (font IN ('a', 'b'));
+    `
   }
 ]
 
@@ -398,6 +405,7 @@ function mapPrinter(row) {
     encoding: row.encoding,
     cutAfterPrint: Boolean(row.cut_after_print),
     partialCut: Boolean(row.partial_cut),
+    font: row.font,
     feedLinesAfterPrint: row.feed_lines_after_print,
     timeoutMs: row.timeout_ms,
     createdAt: row.created_at,
@@ -582,6 +590,10 @@ export function createDatabaseStore(databasePath) {
         throw new Error('Cut after print must be true or false')
       if (typeof partialCut !== 'boolean')
         throw new Error('Partial cut must be true or false')
+      const font = optionalText(input?.font, 'Receipt font') || 'a'
+      if (!['a', 'b'].includes(font)) {
+        throw new Error('Receipt font must be "a" or "b"')
+      }
       if (!Number.isInteger(feedLinesAfterPrint) || feedLinesAfterPrint < 0) {
         throw new Error('Feed lines must be a non-negative integer')
       }
@@ -597,8 +609,8 @@ export function createDatabaseStore(databasePath) {
              (id, name, connection_type, network_host, network_port, system_printer_name,
               usb_vendor_id, usb_product_id,
               paper_width_mm, printable_width_mm, character_width, dot_density, encoding,
-              cut_after_print, partial_cut, feed_lines_after_print, timeout_ms, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              cut_after_print, partial_cut, font, feed_lines_after_print, timeout_ms, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              name = excluded.name,
              connection_type = excluded.connection_type,
@@ -614,6 +626,7 @@ export function createDatabaseStore(databasePath) {
              encoding = excluded.encoding,
              cut_after_print = excluded.cut_after_print,
               partial_cut = excluded.partial_cut,
+              font = excluded.font,
              feed_lines_after_print = excluded.feed_lines_after_print,
              timeout_ms = excluded.timeout_ms,
              updated_at = excluded.updated_at`
@@ -634,6 +647,7 @@ export function createDatabaseStore(databasePath) {
           encoding,
           cutAfterPrint ? 1 : 0,
           partialCut ? 1 : 0,
+          font,
           feedLinesAfterPrint,
           timeoutMs,
           existing?.createdAt ?? timestamp,
