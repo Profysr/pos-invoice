@@ -27,10 +27,13 @@ function ReceiptPreview({
   const characterWidth = Number(printer?.characterWidth) || PRINT_CONFIG.characterWidth
 
   let previewHtml = ''
+  let maxCols = PRINT_CONFIG.characterWidth
   if (!error) {
     try {
       const { ops, profile } = buildReceiptDocument({ receiptData, printer })
       previewHtml = buildReceiptPreviewHtml({ ops, profile })
+      // Paper must be wide enough for the largest font configuration (Font B has 64 cols on 80 mm).
+      maxCols = Math.max(profile.columns.a, profile.columns.b)
     } catch (renderError) {
       error = renderError instanceof Error ? renderError.message : String(renderError)
       previewHtml = ''
@@ -47,7 +50,7 @@ function ReceiptPreview({
     )
   }
 
-  const paperPx = Math.round(characterWidth * CELL_PX)
+  const paperPx = Math.round(maxCols * CELL_PX)
   // The .paper block in opsToHtml adds padding: 12px top/bottom, cell px left/right.
   const iframeWidthPx = paperPx + CELL_PX * 2
   // Thermal receipts are tall and narrow (~1:2.5 width:height). Give the iframe enough height for a full receipt without vertical squishing; the outer container scrolls if the receipt exceeds this.

@@ -33,6 +33,7 @@
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
     "test": "node --test",
+    "clean": "node -e \"const fs=require('fs');['release','out','dist'].forEach(d=>{if(fs.existsSync(d))fs.rmSync(d,{recursive:true,force:true});})\"",
     "build": "electron-vite build",
     "postinstall": "install-electron && electron-builder install-app-deps",
     "dist": "npm run build && electron-builder --win nsis portable"
@@ -49,7 +50,7 @@
     "exceljs": "^4.4.0",
     "iconv-lite": "^0.7.3",
     "papaparse": "^5.7.1",
-    "retail-print-kit": "file:./packages/retail-print-kit-0.4.1.tgz",
+    "retail-print-kit": "file:./packages/retail-print-kit-0.4.2.tgz",
     "usb": "2.19.2"
   },
   "devDependencies": {

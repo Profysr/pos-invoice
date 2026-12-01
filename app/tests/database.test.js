@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 6)
+  assert.equal(store.getVersion(), 7)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -407,6 +407,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   assert.equal(network.usbProductId, null)
   assert.equal(network.cutAfterPrint, true)
   assert.equal(network.partialCut, true)
+  assert.equal(network.font, 'a')
 
   const persisted = store.getPrinter('net-1')
   assert.equal(persisted.partialCut, true)
@@ -420,6 +421,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   assert.equal(usb.usbVendorId, 0x04b8)
   assert.equal(usb.usbProductId, 0x0123)
   assert.equal(usb.partialCut, false)
+  assert.equal(usb.font, 'a')
 
   assert.throws(
     () => store.savePrinter({ id: 'u2', name: 'Bad USB', connectionType: 'usb', paperWidthMm: 80, printableWidthMm: 72, characterWidth: 48 }),
@@ -467,9 +469,10 @@ test('legacy system printer rows survive migrations to version 6', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 6, 'database migrated to version 6')
+  assert.equal(store.getVersion(), 7, 'database migrated to version 7')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')
   assert.equal(printer.systemPrinterName, 'EPSON TM-T88')
+  assert.equal(printer.font, 'a', 'legacy printer defaults to Font A')
 })
