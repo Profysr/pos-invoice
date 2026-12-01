@@ -33,6 +33,7 @@
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
     "test": "node --test",
+    "clean": "node -e \"const fs=require('fs');['release','out','dist'].forEach(d=>{if(fs.existsSync(d))fs.rmSync(d,{recursive:true,force:true});})\"",
     "build": "electron-vite build",
     "postinstall": "install-electron && electron-builder install-app-deps",
     "dist": "npm run build && electron-builder --win nsis portable"
