@@ -82,13 +82,6 @@ export function usePrinterSettings(enabled) {
     }
   }, [])
 
-  const listUsbPrinters = useCallback(async () => {
-    if (!window.invoiceApi?.listUsbPrinters) {
-      throw new Error('The application API is unavailable.')
-    }
-    return window.invoiceApi.listUsbPrinters()
-  }, [])
-
   return {
     printer,
     loading,
@@ -97,7 +90,6 @@ export function usePrinterSettings(enabled) {
     error,
     load,
     save,
-    test,
-    listUsbPrinters
+    test
   }
 }

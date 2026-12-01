@@ -4,10 +4,6 @@
   "kind": "receipt",
   "blocks": [
     {
-      "type": "newline",
-      "count": 2
-    },
-    {
       "type": "image",
       "align": "center",
       "width": 384,
@@ -120,8 +116,7 @@
       "type": "text",
       "value": "{{shipping.destination}}",
       "style": "normal",
-      "align": "left",
-      "font": "B"
+      "align": "left"
     },
     {
       "type": "if",
@@ -131,25 +126,18 @@
           "type": "text",
           "value": "Weight: {{shipping.weight}}",
           "style": "normal",
-          "align": "left",
-          "font": "B"
+          "align": "left"
         }
       ]
     },
     {
       "type": "text",
-      "value": "Expected Delivery Date:",
-      "font": "B"
+      "value": "Expected Delivery Date:"
     },
     {
       "type": "text",
       "value": "       {{shipping.expectedDelivery}}",
-      "align": "left",
-      "font": "B"
-    },
-    {
-      "type": "newline",
-      "count": 1
+      "align": "left"
     },
     {
       "type": "text",
@@ -181,16 +169,11 @@
       ]
     },
     {
-      "type": "newline",
-      "count": 1
-    },
-    {
       "type": "row",
       "cells": [
         {
           "value": "Total",
-          "width": 0.7,
-          "style": "b"
+          "width": 0.7
         },
         {
           "value": "{{total}}",
@@ -294,12 +277,12 @@
     },
     {
       "type": "feed",
-      "value": 3,
-      "lines": 3
+      "value": 1,
+      "lines": 1
     },
     {
       "type": "cut",
-      "feed": 5,
+      "feed": 3,
       "partial": false
     }
   ]

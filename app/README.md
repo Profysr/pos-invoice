@@ -50,16 +50,152 @@ A single row in `printer_profiles` describes the printer. The connection type is
 | Printer host / IP | The printer's IP address (read it from the printer's self-test page — hold Feed while powering on, on most models) |
 | Port              | TCP port, normally `9100`                                                                                          |
 
-There is no discovery on this path: a raw port-9100 printer is invisible to Windows. Type the IP directly. The **Test current settings** button opens the socket, sends a small ESC/POS test receipt, and reports bytes sent or the exact socket error (timeout, refused, DNS) if it cannot connect.
+There is no discovery on this path: a raw port-9100 printer is invisible to Windows. Type the IP directly. The **Test current settings** button opens the socket, sends a two-line ESC/POS test, and reports bytes sent or the exact socket error (timeout, refused, DNS) if it cannot connect.
 
 ### USB printer
 
-| Field           | Description                                                             |
-| --------------- | ----------------------------------------------------------------------- |
-| Connection type | `usb`                                                                   |
-| USB device      | Choose from discovered USB printer-class devices (`vendorId:productId`) |
+| Field           | Description                                                                  |
+| --------------- | ---------------------------------------------------------------------------- |
+| Connection type | `usb`                                                                        |
+| USB device      | Choose from the discovered USB printers (`productName` + `vendorId:productId`) |
 
-USB device names are not shown — only vendor/product IDs, which is all `retail-print-kit` exposes. Known vendor IDs: Epson `0x04b8`, Star Micronics `0x0519`, Bixolon `0x1504`, Citizen `0x1d90`. Prefer an Epson or Bixolon ESC/POS model.
+Discovery lists every attached USB device that exposes a **bulk OUT endpoint** — the endpoint ESC/POS bytes are written to — and keeps the ones that are USB printer-class devices (interface class 7) or vendor-specific ESC/POS printers (interface class 255) from a known printer vendor. Vendor-specific printers such as the **Epson TM-T88VI** do not advertise the USB printer class, which is why class 7 alone finds nothing. Known vendor IDs: Epson `0x04b8`, Star Micronics `0x0519`, Bixolon `0x1504`, Citizen `0x1d90`. Prefer an Epson or Bixolon ESC/POS model.
+
+A USB printer only shows up once Windows has given the device to **WinUSB** — see [USB setup on a new Windows machine](#usb-setup-on-a-new-windows-machine-native-usb).
+
+## USB setup on a new Windows machine (native USB)
+
+The app talks to the printer over **native USB** using `node-usb`. Windows must therefore hand the printer's USB interface to **WinUSB**. The Epson/Windows print driver (`usbprint.sys`) takes ownership of that interface instead, and while it owns it the app cannot see or claim the printer.
+
+> You do **not** need the Epson Windows driver for this. It is only useful for printing to the printer from Windows (spooler) — and that stops working once WinUSB is installed. The app prints over USB itself, without Windows.
+
+### What you need
+
+- The app installed (or `npm install` + `npm run dev` from the `app` folder)
+- The printer, its USB cable, paper, and power
+- [Zadig](https://zadig.akeo.ie) — free, portable, no installation
+- Administrator rights on the machine
+
+### Step 1 — Connect and power the printer
+
+1. Plug the USB cable into the printer and into the PC.
+2. Turn the printer on and load paper.
+3. Wait a few seconds for Windows to enumerate the device.
+
+**What you should see:** Windows plays the usual device-connected sound; the printer is listed in Device Manager.
+
+### Step 2 — Find the printer in Device Manager
+
+1. Press `Win` + `X` → **Device Manager**.
+2. Expand **Universal Serial Bus controllers**.
+3. Look for an entry named after the printer, e.g. **TM-T88VI**.
+
+The Epson TM-T88VI appears as:
+
+```
+USB\VID_04B8&PID_0202\<serial number>
+```
+
+Remember that line — you need the **device entry** (the one under Universal Serial Bus devices), not a printer queue. The PowerShell check in Step 5 prints the exact instance ID if you need it.
+
+### Step 3 — Confirm the printer is in USB printer mode, not Virtual COM mode
+
+Virtual COM (serial) printers cannot be used by the app's native USB transport. Check for these signs:
+
+| What Device Manager shows | Meaning | Action |
+| --- | --- | --- |
+| **Universal Serial Bus controllers → TM-T88VI** | USB device mode (correct) | continue with Step 4 |
+| **Universal Serial Bus controllers → EPSON USB Controller for TM/BA/EU Printers** | Epson's vendor-specific USB interface — also fine, it is the mode the TM-T88VI uses | continue with Step 4 |
+| **Ports (COM & LPT) → USB-Serial CH340 / CP210x (COMx)** | Virtual COM mode | the app cannot use this natively; use the serial transport or reconfigure the printer's USB interface in the printer's own settings |
+| **Printers → EPSON TM-T88V Receipt** | Windows print queue only | harmless; can be deleted later (Step 7) |
+
+The TM-T88VI's USB interface is **vendor-specific (interface class 255)**, not USB printer class (7). That is normal for this model — the app supports both.
+
+### Step 4 — Install WinUSB with Zadig
+
+1. Close the app if it is running.
+2. Download Zadig from <https://zadig.akeo.ie> and unzip it.
+3. Right-click **zadig-x64.exe** → **Run as administrator**.
+4. In the menu bar, click **Options → List All Devices**. *(Without this, Zadig only lists devices that have no driver installed, and your printer will not be there.)*
+5. In the device dropdown, select the entry named **TM-T88VI** (not "USB Composite Device", not "EPSON USB Controller for TM/BA/EU Printers", not a "USB Printer" queue).
+6. In the right-hand dropdown, select **WinUSB**.
+7. Click **Install Driver**.
+8. A warning appears — *"Are you sure you want to replace the driver?"* — click **Replace**.
+
+**What you should see:** Zadig reports a successful installation.
+
+### Step 5 — Verify the driver was really replaced
+
+In Device Manager, under **Universal Serial Bus controllers**, the printer entry now shows **TM-T88VI** with **WinUSB** (or "Device with a WinUSB driver") in the second column.
+
+Check it from PowerShell (run as administrator):
+
+```powershell
+$id = (Get-PnpDevice | Where-Object { $_.FriendlyName -eq 'TM-T88VI' }).InstanceId
+Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_Service,DEVPKEY_Device_DriverProvider,DEVPKEY_Device_DriverInfPath
+```
+
+**What you should see:**
+
+```
+DEVPKEY_Device_Service         : WinUSB
+DEVPKEY_Device_DriverProvider  : libwdi
+DEVPKEY_Device_DriverInfPath   : oemNNN.inf
+```
+
+If it still says `TMUSB` or `EPSON`, the driver was not replaced — repeat Step 4 and make sure you picked the right Zadig row.
+
+### Step 6 — Configure the printer in the app
+
+1. Start the app.
+2. Open **Settings → Printer**.
+3. Set **Connection type** to **USB (native)**.
+4. Click **Discover USB printers**.
+5. Select the printer in the list — it shows as `TM-T88VI — 0x4b8:0x202`.
+6. Click **Save**.
+7. Click **Test current settings** — the printer prints two short lines.
+
+**What you should see:** a green **Printer test succeeded** notification (*"Sent 38 bytes to USB 0x4b8:0x202."*) and two lines on the paper. The paper is **not** cut.
+
+### Step 7 — Optional: remove the Epson Windows print queues
+
+Windows-side printing over USB no longer works once WinUSB is installed. To clean up, open PowerShell as administrator:
+
+```powershell
+Remove-Printer -Name "EPSON TM-T88VI Receipt" -ErrorAction SilentlyContinue
+Remove-Printer -Name "EPSON TM-T88V Receipt"   -ErrorAction SilentlyContinue
+```
+
+Optionally remove the now-unused Epson driver packages:
+
+```powershell
+pnputil /enum-drivers /class Printer        # list them first, note the oemNNN.inf names
+pnputil /delete-driver oem27.inf /uninstall  # ea6instmt - Epson TMUSB receipt
+pnputil /delete-driver oem214.inf /uninstall # tmusb64 - Epson TMUSB class driver
+pnputil /delete-driver oem102.inf /uninstall # eaptm-t88v64 - Epson TM-T88V receipt
+```
+
+> **Never remove the WinUSB driver** (`libwdi`, the `oemNNN.inf` that shows `WinUSB` for the printer). Without it the app cannot reach the printer over USB. LAN printing is unaffected by all of this — the app talks to the printer over raw TCP port 9100.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| *"No USB devices with a writable endpoint found…"* | The printer is still owned by the Epson/Windows print driver, or the wrong device was replaced in Zadig | Repeat Step 4, confirm the selected row is the one named `TM-T88VI`; re-run Step 5 |
+| *"USB support is unavailable: the "usb" package could not be loaded"* | The native `usb` module is missing or was built for the wrong runtime | In the `app` folder run `npm install` then `npm run postinstall` (this rebuilds native modules for Electron) |
+| *"Access denied" / `LIBUSB_ERROR_ACCESS` while opening the device | Another program holds the printer (Epson status monitor, Advanced Printer Driver, another print app) | Close those programs and retry |
+| Test succeeds but nothing comes out | Printer off, cover open, or out of paper | Check the printer's error LED and feed paper |
+| The printer is missing from the discovery list after the driver was replaced | The printer was unplugged/replugged and Windows re-assigned a driver | Unplug, replug, then re-check Step 5 |
+| You need Windows printing back | The Epson driver was replaced | See below |
+
+### Reverting to the Epson driver
+
+1. Open Zadig as administrator → **Options → List All Devices**.
+2. Select **TM-T88VI**.
+3. In the driver dropdown choose the original Epson driver (e.g. *TM-T88VI Receipt*).
+4. Click **Replace Driver** → **Replace**.
+
+Alternatively, in Device Manager: right-click the printer under **Universal Serial Bus controllers** → **Uninstall device** → tick **Delete the driver software** → unplug and replug the printer → reinstall the Epson driver from the Epson installer. After reverting, the app's native USB path stops working until Zadig is used again.
 
 ## Paper width
 
@@ -79,7 +215,7 @@ The on-screen preview and the ESC/POS print output originate from the same recei
 
 **Save & Print** prints the receipt directly without a Windows dialog. Failed printing leaves the receipt saved with a `failed` print status and records the error in print history; successful printing records print history.
 
-The **Test current settings** button in Settings exercises the same direct transport as Save & Print, without saving anything, so the connection can be verified before printing receipts.
+The **Test current settings** button in Settings exercises the same direct transport as Save & Print, without saving anything, so the connection can be verified before printing receipts. It prints **two short lines** (`PRINTER TEST OK` plus the connection target), not a full receipt, so it costs almost no paper.
 
 ## Virtual testing (no hardware required)
 

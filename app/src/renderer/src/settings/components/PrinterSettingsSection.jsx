@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Alert, Box, Button, Divider, Group, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { PRINT_CONFIG } from '../../../../shared/paper.js'
+import { PRINTER_VENDORS } from '../../../../shared/printer-vendors.js'
 
 /**
  * Printer settings: LAN (TCP port 9100) and USB (native node-usb) connections.
@@ -16,14 +17,12 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
   const [discoveringUsb, setDiscoveringUsb] = useState(false)
   const [usbError, setUsbError] = useState('')
 
-  const knownVendors = {
-    0x04b8: 'Epson',
-    0x0519: 'Star Micronics',
-    0x1504: 'Bixolon',
-    0x1d90: 'Citizen'
-  }
+  const vendorName = (id) => PRINTER_VENDORS[id] ?? `0x${id.toString(16)}`
 
-  const vendorName = (id) => knownVendors[id] ?? `0x${id.toString(16)}`
+  const deviceLabel = (device) => {
+    const name = device.productName || vendorName(device.vendorId)
+    return `${name} — 0x${device.vendorId.toString(16)}:0x${device.productId.toString(16)}`
+  }
 
   const form = useForm({
     mode: 'uncontrolled',
@@ -56,7 +55,9 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
       const devices = await window.invoiceApi.listUsbPrinters()
       setUsbDevices(devices)
       if (devices.length === 0) {
-        setUsbError('No USB printer-class devices found. Connect the printer and install its driver, then try again.')
+        setUsbError(
+          'No USB devices with a writable endpoint found. If the printer is connected but missing, replace its driver with WinUSB (Zadig) — the Epson/Windows print driver hides it from native USB access.'
+        )
       }
     } catch (err) {
       setUsbDevices([])
@@ -140,7 +141,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
                     size="sm"
                     disabled={discoveringUsb}
                     onClick={discoverUsb}
-                    leftIcon={<span style={{ fontSize: 16 }}>🔍</span>}
+                    leftSection={<span style={{ fontSize: 16 }}>🔍</span>}
                   >
                     {discoveringUsb ? 'Discovering…' : 'Discover USB printers'}
                   </Button>
@@ -152,10 +153,15 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
                     </Text>
                     <Select
                       placeholder="Select a USB printer"
-                        data={usbDevices.map((d) => ({
-                      value: `${d.vendorId}:${d.productId}`,
-                      label: `${vendorName(d.vendorId)} : 0x${d.vendorId.toString(16)} : 0x${d.productId.toString(16)}`
-                    }))}
+                      data={usbDevices.map((d) => ({
+                        value: `${d.vendorId}:${d.productId}`,
+                        label: deviceLabel(d)
+                      }))}
+                      value={
+                        form.values.usbVendorId != null
+                          ? `${form.values.usbVendorId}:${form.values.usbProductId}`
+                          : null
+                      }
                       onChange={(value) => {
                         const [vendorId, productId] = value.split(':').map(Number)
                         selectUsbDevice({ vendorId, productId })
@@ -163,7 +169,11 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
                     />
                     {form.values.usbVendorId != null && (
                       <Text size="xs" c="dimmed">
-                        Selected: {vendorName(form.values.usbVendorId)} : 0x{form.values.usbVendorId.toString(16)} : 0x{form.values.usbProductId.toString(16)}
+                        Selected:{' '}
+                        {deviceLabel({
+                          vendorId: form.values.usbVendorId,
+                          productId: form.values.usbProductId
+                        })}
                       </Text>
                     )}
                   </Stack>

@@ -6,10 +6,11 @@ import { UsbTransport } from 'retail-print-kit/usb'
 import { FakeTransport } from '../tests/helpers/fake-transport.js'
 import { makeReceiptData } from '../src/shared/invoice.js'
 import {
+  encodePrinterTest,
   encodeReceipt,
   sendReceipt
 } from '../src/main/receipt-printing.js'
-import { createPrinterTransport, listUsbPrinters, sendBytes } from '../src/main/printer-transport.js'
+import { createPrinterTransport, listUsbPrinters, sendBytes, usbPrinterInterface } from '../src/main/printer-transport.js'
 
 const receipt = {
   senderName: 'DE MOSS',
@@ -102,6 +103,50 @@ test('listUsbPrinters returns [{ vendorId, productId }] entries', async () => {
   }
 })
 
+test('USB discovery accepts vendor-specific ESC/POS interfaces, not only class 7', () => {
+  // The Epson TM-T88VI exposes a vendor-specific interface (class 255), so a
+  // class-7-only filter hides it even though it is connected and claimable.
+  const epson = {
+    deviceDescriptor: { idVendor: 0x04b8 },
+    configDescriptor: {
+      interfaces: [
+        [
+          {
+            bInterfaceClass: 255,
+            endpoints: [
+              { bEndpointAddress: 0x01, bmAttributes: 2 },
+              { bEndpointAddress: 0x82, bmAttributes: 2 }
+            ]
+          }
+        ]
+      ]
+    }
+  }
+  assert.equal(usbPrinterInterface(epson).bInterfaceClass, 255)
+})
+
+test('USB discovery ignores devices without a bulk OUT endpoint', () => {
+  const inputOnly = {
+    deviceDescriptor: { idVendor: 0x04b8 },
+    configDescriptor: {
+      interfaces: [[{ bInterfaceClass: 255, endpoints: [{ bEndpointAddress: 0x81, bmAttributes: 3 }] }]]
+    }
+  }
+  assert.equal(usbPrinterInterface(inputOnly), null)
+})
+
+test('USB discovery ignores bulk OUT devices that are not printers', () => {
+  // A wireless controller also exposes a bulk OUT endpoint but is neither
+  // printer class nor a known printer vendor.
+  const wireless = {
+    deviceDescriptor: { idVendor: 0x8087 },
+    configDescriptor: {
+      interfaces: [[{ bInterfaceClass: 224, endpoints: [{ bEndpointAddress: 0x02, bmAttributes: 2 }] }]]
+    }
+  }
+  assert.equal(usbPrinterInterface(wireless), null)
+})
+
 // --- ESC/POS encoding (canonical document) --------------------------------
 
 test('encodeReceipt generates ESC/POS bytes without a logo', async () => {
@@ -174,6 +219,21 @@ test('sendReceipt prints to a controlled TCP server exactly once', async (t) => 
   assert.equal(received[0], 0x1b)
   assert.equal(received[1], 0x40, 'ESC @ initialization')
   assert.ok(received.toString('latin1').includes('Prepaid Mail'), 'receipt body delivered')
+})
+
+test('encodePrinterTest sends two short lines instead of a full receipt', () => {
+  const bytes = encodePrinterTest('USB 0x4b8:0x202')
+  const text = bytes.toString('latin1')
+
+  assert.equal(bytes[0], 0x1b)
+  assert.equal(bytes[1], 0x40, 'ESC @ initialization')
+  assert.ok(text.includes('PRINTER TEST OK'))
+  assert.ok(text.includes('USB 0x4b8:0x202'))
+  assert.equal(text.split('\n').filter(Boolean).length, 3, 'two text lines plus partial cut tail')
+  assert.ok(bytes.includes(0x1d), 'GS present')
+  assert.ok(bytes.includes(0x56), 'GS V cut present')
+  assert.ok(bytes.includes(0x42), 'GS V 66 partial cut present')
+  assert.ok(bytes.length < 60, 'test payload stays small')
 })
 
 test('encodeEscPos encodes raster ops for a logo-shaped op', () => {
