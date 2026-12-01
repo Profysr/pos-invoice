@@ -29,16 +29,16 @@ export { RECEIPT_TEMPLATE }
  * @returns {object} profile for retail-print-kit render()
  */
 export function buildPrinterProfile(printer) {
-  const config = paperPreset(printer?.paperWidthMm)
+  // const config = paperPreset(printer?.paperWidthMm)
   // Coerce to a real boolean: the settings form sends 'true'/'false' strings.
   const partialCut = printer?.partialCut === true || printer?.partialCut === 'true'
   return {
-    ...profiles['generic-escpos'],
-    paper: config.paperWidthMm,
-    columns: {
-      a: Number(printer?.characterWidth) || config.characterWidth,
-      b: Number(printer?.characterWidth) || config.characterWidth
-    },
+    ...profiles['epson-tm-t88'],
+    // paper: config.paperWidthMm,
+    // columns: {
+    //   a: Number(printer?.characterWidth) || config.characterWidth,
+    //   b: Number(printer?.characterWidth) || config.characterWidth
+    // },
     cut: 'feed-and-cut',
     partialCut
   }

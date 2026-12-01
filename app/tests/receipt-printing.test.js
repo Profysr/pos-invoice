@@ -9,7 +9,7 @@ import {
   encodeReceipt,
   sendReceipt
 } from '../src/main/receipt-printing.js'
-import { createPrinterTransport, listUsbPrinters, sendBytes } from '../src/main/printer-transport.js'
+import { createPrinterTransport, listUsbPrinters, sendBytes, usbPrinterInterface } from '../src/main/printer-transport.js'
 
 const receipt = {
   senderName: 'DE MOSS',
@@ -100,6 +100,50 @@ test('listUsbPrinters returns [{ vendorId, productId }] entries', async () => {
     assert.ok(Number.isInteger(printer.vendorId))
     assert.ok(Number.isInteger(printer.productId))
   }
+})
+
+test('USB discovery accepts vendor-specific ESC/POS interfaces, not only class 7', () => {
+  // The Epson TM-T88VI exposes a vendor-specific interface (class 255), so a
+  // class-7-only filter hides it even though it is connected and claimable.
+  const epson = {
+    deviceDescriptor: { idVendor: 0x04b8 },
+    configDescriptor: {
+      interfaces: [
+        [
+          {
+            bInterfaceClass: 255,
+            endpoints: [
+              { bEndpointAddress: 0x01, bmAttributes: 2 },
+              { bEndpointAddress: 0x82, bmAttributes: 2 }
+            ]
+          }
+        ]
+      ]
+    }
+  }
+  assert.equal(usbPrinterInterface(epson).bInterfaceClass, 255)
+})
+
+test('USB discovery ignores devices without a bulk OUT endpoint', () => {
+  const inputOnly = {
+    deviceDescriptor: { idVendor: 0x04b8 },
+    configDescriptor: {
+      interfaces: [[{ bInterfaceClass: 255, endpoints: [{ bEndpointAddress: 0x81, bmAttributes: 3 }] }]]
+    }
+  }
+  assert.equal(usbPrinterInterface(inputOnly), null)
+})
+
+test('USB discovery ignores bulk OUT devices that are not printers', () => {
+  // A wireless controller also exposes a bulk OUT endpoint but is neither
+  // printer class nor a known printer vendor.
+  const wireless = {
+    deviceDescriptor: { idVendor: 0x8087 },
+    configDescriptor: {
+      interfaces: [[{ bInterfaceClass: 224, endpoints: [{ bEndpointAddress: 0x02, bmAttributes: 2 }] }]]
+    }
+  }
+  assert.equal(usbPrinterInterface(wireless), null)
 })
 
 // --- ESC/POS encoding (canonical document) --------------------------------

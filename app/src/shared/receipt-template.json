@@ -120,8 +120,7 @@
       "type": "text",
       "value": "{{shipping.destination}}",
       "style": "normal",
-      "align": "left",
-      "font": "B"
+      "align": "left"
     },
     {
       "type": "if",
@@ -131,21 +130,18 @@
           "type": "text",
           "value": "Weight: {{shipping.weight}}",
           "style": "normal",
-          "align": "left",
-          "font": "B"
+          "align": "left"
         }
       ]
     },
     {
       "type": "text",
-      "value": "Expected Delivery Date:",
-      "font": "B"
+      "value": "Expected Delivery Date:"
     },
     {
       "type": "text",
       "value": "       {{shipping.expectedDelivery}}",
-      "align": "left",
-      "font": "B"
+      "align": "left"
     },
     {
       "type": "newline",
@@ -189,8 +185,7 @@
       "cells": [
         {
           "value": "Total",
-          "width": 0.7,
-          "style": "b"
+          "width": 0.7
         },
         {
           "value": "{{total}}",
