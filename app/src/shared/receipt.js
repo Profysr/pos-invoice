@@ -40,6 +40,11 @@ export function buildPrinterProfile(printer) {
     //   a: Number(printer?.characterWidth) || config.characterWidth,
     //   b: Number(printer?.characterWidth) || config.characterWidth
     // },
+    // CP437 (Epson default, codepage 0) cannot encode U+00AE ® — iconv turns it into `?`.
+    // CP850 keeps every CP437 accented character (é=0x82, ü=0x81, …) and adds ® (0xA9).
+    // codepage 2 is Epson PC850, so the encoded bytes match what the printer renders.
+    encoding: 'cp850',
+    codepage: 2,
     cut: 'feed-and-cut',
     partialCut
   }

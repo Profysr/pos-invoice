@@ -83,7 +83,7 @@
       "rows": "items",
       "columns": [
         {
-          "value": "{{name}}@",
+          "value": "{{name}}\u00ae",
           "width": 0.5,
           "style": "b"
         },
