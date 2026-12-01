@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { renderReceiptTemplate, RECEIPT_TEMPLATE } from '../src/shared/receipt.js'
+import { renderReceiptTemplate, RECEIPT_TEMPLATE, buildPrinterProfile } from '../src/shared/receipt.js'
 import { encodeEscPos, profiles } from 'retail-print-kit'
 import { makeReceiptData } from '../src/shared/invoice.js'
+import iconv from 'iconv-lite'
 
 const receipt = {
   senderName: 'DE MOSS',
@@ -145,4 +146,13 @@ test('template constant has version 1 and blocks', () => {
   assert.equal(RECEIPT_TEMPLATE.version, 1)
   assert.ok(Array.isArray(RECEIPT_TEMPLATE.blocks))
   assert.ok(RECEIPT_TEMPLATE.blocks.length > 0)
+})
+
+test('default printer profile encodes ® instead of falling back to ?', () => {
+  const profile = buildPrinterProfile({})
+  assert.equal(profile.encoding, 'cp850')
+  assert.equal(profile.codepage, 2)
+  // CP437 turns ® into `?` (0x3f); CP850 encodes it as 0xa9.
+  assert.equal(iconv.encode('®', 'cp437').toString('hex'), '3f')
+  assert.equal(iconv.encode('®', profile.encoding).toString('hex'), 'a9')
 })
