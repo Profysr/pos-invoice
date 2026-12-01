@@ -229,7 +229,10 @@ test('encodePrinterTest sends two short lines instead of a full receipt', () => 
   assert.equal(bytes[1], 0x40, 'ESC @ initialization')
   assert.ok(text.includes('PRINTER TEST OK'))
   assert.ok(text.includes('USB 0x4b8:0x202'))
-  assert.equal(text.split('\n').filter(Boolean).length, 2, 'exactly two text lines')
+  assert.equal(text.split('\n').filter(Boolean).length, 3, 'two text lines plus partial cut tail')
+  assert.ok(bytes.includes(0x1d), 'GS present')
+  assert.ok(bytes.includes(0x56), 'GS V cut present')
+  assert.ok(bytes.includes(0x42), 'GS V 66 partial cut present')
   assert.ok(bytes.length < 60, 'test payload stays small')
 })
 

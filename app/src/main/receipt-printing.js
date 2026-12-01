@@ -30,7 +30,8 @@ export function encodePrinterTest(target) {
   return Buffer.concat([
     Buffer.from([0x1b, 0x40]), // ESC @ initialize
     Buffer.from([0x1b, 0x61, 0x01]), // ESC a 1 center
-    Buffer.from(`PRINTER TEST OK\n${target}\n\n`, 'ascii')
+    Buffer.from(`PRINTER TEST OK\n${target}\n\n`, 'ascii'),
+    Buffer.from([0x1d, 0x56, 0x42]) // GS V 66 partial cut
   ])
 }
 

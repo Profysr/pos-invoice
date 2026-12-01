@@ -4,10 +4,6 @@
   "kind": "receipt",
   "blocks": [
     {
-      "type": "newline",
-      "count": 1
-    },
-    {
       "type": "image",
       "align": "center",
       "width": 384,
