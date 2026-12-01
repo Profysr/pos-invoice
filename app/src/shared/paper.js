@@ -31,6 +31,7 @@ export function defaultPrinterProfile() {
     dotDensity: 8,
     encoding: 'CP437',
     cutAfterPrint: true,
+    partialCut: false,
     feedLinesAfterPrint: 2,
     timeoutMs: 5000
   }

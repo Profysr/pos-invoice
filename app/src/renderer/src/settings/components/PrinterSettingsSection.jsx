@@ -40,6 +40,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
       dotDensity: Number(initialData.dotDensity) || 8,
       encoding: initialData.encoding || 'CP437',
       cutAfterPrint: initialData.cutAfterPrint ?? true,
+      partialCut: initialData.partialCut ?? false,
       feedLinesAfterPrint: initialData.feedLinesAfterPrint ?? 2,
       timeoutMs: Number(initialData.timeoutMs) || 5000
     }
@@ -73,6 +74,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
   const buildProfile = (values) => ({
     ...values,
     ...PRINT_CONFIG,
+    partialCut: values.partialCut === true || values.partialCut === 'true',
     ...(values.connectionType === 'network'
       ? {
           networkHost: values.networkHost,
@@ -212,6 +214,21 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
         </Box>
 
         <Divider />
+
+        <Box>
+          <Text fw={600} size="sm" mb="xs">
+            Cut mode
+          </Text>
+          <Select
+            label="Full cut (ejects the receipt) or partial cut (leaves a small hinge)"
+            data={[
+              { value: 'false', label: 'Full cut' },
+              { value: 'true', label: 'Partial cut' }
+            ]}
+            key={form.key('partialCut')}
+            {...form.getInputProps('partialCut')}
+          />
+        </Box>
 
         <Text size="xs" c="dimmed">
           Tests the values above, including unsaved changes. Save them before printing receipts.

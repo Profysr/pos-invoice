@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 5)
+  assert.equal(store.getVersion(), 6)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -397,13 +397,19 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   const network = store.savePrinter({
     id: 'net-1', name: 'LAN Printer', connectionType: 'network',
     networkHost: '192.168.1.50', networkPort: 9100,
-    paperWidthMm: 80, printableWidthMm: 72, characterWidth: 48, dotDensity: 8, encoding: 'CP437'
+    paperWidthMm: 80, printableWidthMm: 72, characterWidth: 48, dotDensity: 8, encoding: 'CP437',
+    cutAfterPrint: true, partialCut: true
   })
   assert.equal(network.connectionType, 'network')
   assert.equal(network.networkHost, '192.168.1.50')
   assert.equal(network.networkPort, 9100)
   assert.equal(network.usbVendorId, null)
   assert.equal(network.usbProductId, null)
+  assert.equal(network.cutAfterPrint, true)
+  assert.equal(network.partialCut, true)
+
+  const persisted = store.getPrinter('net-1')
+  assert.equal(persisted.partialCut, true)
 
   const usb = store.savePrinter({
     id: 'usb-1', name: 'USB Printer', connectionType: 'usb',
@@ -413,6 +419,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   assert.equal(usb.connectionType, 'usb')
   assert.equal(usb.usbVendorId, 0x04b8)
   assert.equal(usb.usbProductId, 0x0123)
+  assert.equal(usb.partialCut, false)
 
   assert.throws(
     () => store.savePrinter({ id: 'u2', name: 'Bad USB', connectionType: 'usb', paperWidthMm: 80, printableWidthMm: 72, characterWidth: 48 }),
@@ -428,7 +435,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   )
 })
 
-test('legacy system printer rows survive migration to version 5', (t) => {
+test('legacy system printer rows survive migrations to version 6', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'invoice-generator-test-'))
   let store
   t.after(() => {

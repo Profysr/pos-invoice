@@ -30,6 +30,8 @@ export { RECEIPT_TEMPLATE }
  */
 export function buildPrinterProfile(printer) {
   const config = paperPreset(printer?.paperWidthMm)
+  // Coerce to a real boolean: the settings form sends 'true'/'false' strings.
+  const partialCut = printer?.partialCut === true || printer?.partialCut === 'true'
   return {
     ...profiles['generic-escpos'],
     paper: config.paperWidthMm,
@@ -37,7 +39,8 @@ export function buildPrinterProfile(printer) {
       a: Number(printer?.characterWidth) || config.characterWidth,
       b: Number(printer?.characterWidth) || config.characterWidth
     },
-    cut: 'feed-and-cut'
+    cut: 'feed-and-cut',
+    partialCut
   }
 }
 
@@ -65,10 +68,13 @@ export function buildReceiptDocument({ receiptData, printer }) {
     }
   }
 
-  // End the document with a cut even if the template's own cut block is removed.
-  // if (ops.at(-1)?.kind !== 'cut') {
-  //   ops.push({ kind: 'cut', partial: false, feed: 3 })
-  // }
+  // Cut policy: partial vs full cut comes from the printer profile
+  // (retail-print-kit emits GS V 66 partial / GS V 65 full for Epson).
+  // The template's cut block(s) keep their feed; only `partial` is overridden.
+  const partialCut = Boolean(profile.partialCut)
+  for (const op of ops) {
+    if (op.kind === 'cut') op.partial = partialCut
+  }
 
   return { data: receiptData, profile, ops }
 }
