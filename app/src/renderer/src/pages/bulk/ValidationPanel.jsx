@@ -70,34 +70,6 @@ export const ValidationPanel = memo(function ValidationPanel({ validation }) {
           </Group>
         </Paper>
       ))}
-
-      {invalidRows.length > 0 && (
-        <Paper withBorder p="md" radius="sm" style={{ overflow: 'auto', maxHeight: 200 }}>
-          <Text fw={600} size="sm" mb="sm">
-            Invalid Entries
-          </Text>
-          <Stack gap="xs">
-            {invalidRows.map((result) => {
-              const entry = result.entry
-              return (
-                <Paper
-                  p="xs"
-                  radius="sm"
-                  key={result.rowNumber}
-                  style={{ borderLeft: '3px solid #dc3545' }}
-                >
-                  <Text size="xs" fw={600}>
-                    Row {result.rowNumber}: {entry.trackingNumber || 'Unknown'}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {result.errors.join(', ')}
-                  </Text>
-                </Paper>
-              )
-            })}
-          </Stack>
-        </Paper>
-      )}
     </>
   )
 })

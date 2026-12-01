@@ -119,6 +119,17 @@ test('the same input produces identical operations every time', () => {
   assert.deepEqual(first.profile, second.profile, 'profile deterministic')
 })
 
+test('partial cut from the printer profile flips every cut op to partial', () => {
+  const { ops } = buildReceiptDocument({
+    receiptData: receiptData(),
+    printer: { ...printer, partialCut: true }
+  })
+  const cuts = ops.filter((op) => op.kind === 'cut')
+  assert.ok(cuts.length >= 1, 'receipt ends with a cut')
+  assert.ok(cuts.every((op) => op.partial === true), 'every cut op is partial')
+  assert.ok(cuts.every((op) => op.feed === 5), 'cut feed still comes from the template')
+})
+
 test('browser and main-process renders produce identical operations', () => {
   const data = receiptData()
   const profile = {

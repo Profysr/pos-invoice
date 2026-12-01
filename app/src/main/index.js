@@ -7,8 +7,9 @@ import archiver from 'archiver'
 import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
+import { reprintBatch, retryFailedBatch } from './batch-printing.js'
 import { encodeReceipt, sendReceipt } from './receipt-printing.js'
-import { createPrinterTransport, sendBytes } from './printer-transport.js'
+import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
 import { defaultPrinterProfile } from '../shared/paper.js'
 
@@ -216,6 +217,11 @@ function registerIpcHandlers() {
 
   ipcMain.handle('printer:get', () => database.getPrinter('default') || defaultPrinter())
 
+  ipcMain.handle('usb:list', async () => {
+    const printers = await listUsbPrinters()
+    return printers
+  })
+
   // Bulk printing: spreadsheet template + .xlsx import.
   ipcMain.handle('spreadsheet:template', () => buildTemplateBuffer())
   ipcMain.handle('spreadsheet:parse', (_event, payload) => parseSpreadsheet(payload?.buffer))
@@ -419,50 +425,15 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
-    const batch = database.getBatch(batchId)
-    if (!batch) throw new Error('Batch not found')
-
-    let success = 0
-    let failed = 0
-
-    for (const receipt of batch.receipts) {
-      try {
-        const printer = database.getPrinter('default')
-        if (!printer) throw new Error('No printer configured')
-        await sendReceipt(receipt, printer)
-        success++
-      } catch {
-        failed++
-      }
-    }
-
-    const status = failed === 0 ? 'completed' : success === 0 ? 'failed' : 'partially_failed'
-    database.updateBatchProgress(batchId, status, success, failed)
-    return { success, failed }
+    const printer = database.getPrinter('default')
+    if (!printer) throw new Error('No printer configured')
+    return reprintBatch({ database, batchId, printer, send: sendReceipt })
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    const batch = database.getBatch(batchId)
-    if (!batch) throw new Error('Batch not found')
-
-    const failedReceipts = batch.receipts.filter((r) => r.printStatus === 'failed')
-    let success = 0
-    let failed = 0
-
-    for (const receipt of failedReceipts) {
-      try {
-        const printer = database.getPrinter('default')
-        if (!printer) throw new Error('No printer configured')
-        await sendReceipt(receipt, printer)
-        success++
-      } catch {
-        failed++
-      }
-    }
-
-    const status = failed === 0 ? 'completed' : success === 0 ? 'failed' : 'partially_failed'
-    database.updateBatchProgress(batchId, status, success, failed)
-    return { success, failed }
+    const printer = database.getPrinter('default')
+    if (!printer) throw new Error('No printer configured')
+    return retryFailedBatch({ database, batchId, printer, send: sendReceipt })
   })
 }
 

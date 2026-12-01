@@ -25,10 +25,7 @@ import {
   IconRefresh,
   IconSearch
 } from '@tabler/icons-react'
-import {
-  buildReceiptDocument,
-  buildReceiptPreviewHtml
-} from '../../../../shared/receipt.js'
+import { buildReceiptDocument, buildReceiptPreviewHtml } from '../../../../shared/receipt.js'
 import { formatPrice, makeReceiptData } from '../../../../shared/invoice.js'
 
 const ROWS_PER_PAGE_DEFAULT = 15
@@ -134,14 +131,21 @@ function PrintHistoryPage() {
     try {
       const printer = await window.invoiceApi.getPrinter()
       if (!printer) {
-        notifications.show({ color: 'red', title: 'No printer configured', message: 'Configure a printer in Settings.' })
+        notifications.show({
+          color: 'red',
+          title: 'No printer configured',
+          message: 'Configure a printer in Settings.'
+        })
         return
       }
       const receiptData = makeReceiptData(invoice)
       const { ops, profile } = buildReceiptDocument({ receiptData, printer })
       const html = buildReceiptPreviewHtml({ ops, profile })
 
-      const fileName = `${invoice.invoiceNumber}.pdf`.replace(/[^a-zA-Z0-9._-]/g, '_')
+      const fileName = `${invoice.trackingNumber || invoice.invoiceNumber}.pdf`.replace(
+        /[^a-zA-Z0-9._-]/g,
+        '_'
+      )
       const result = await window.invoiceApi.downloadPdf({ html, filename: fileName })
 
       if (result.canceled) return
@@ -158,7 +162,11 @@ function PrintHistoryPage() {
     try {
       const printer = await window.invoiceApi.getPrinter()
       if (!printer) {
-        notifications.show({ color: 'red', title: 'No printer configured', message: 'Configure a printer in Settings.' })
+        notifications.show({
+          color: 'red',
+          title: 'No printer configured',
+          message: 'Configure a printer in Settings.'
+        })
         return
       }
       // List rows do not carry their receipts, so the batch is loaded before archiving.
@@ -169,7 +177,10 @@ function PrintHistoryPage() {
         const receiptData = makeReceiptData(receipt)
         const { ops, profile } = buildReceiptDocument({ receiptData, printer })
         const html = buildReceiptPreviewHtml({ ops, profile })
-        const fileName = `${receipt.invoiceNumber}.pdf`.replace(/[^a-zA-Z0-9._-]/g, '_')
+        const fileName = `${receipt.trackingNumber || receipt.invoiceNumber}.pdf`.replace(
+          /[^a-zA-Z0-9._-]/g,
+          '_'
+        )
         receipts.push({ html, receiptId: receipt.id, filename: fileName })
       }
 
@@ -248,9 +259,12 @@ function PrintHistoryPage() {
     <Paper withBorder p="md" radius="sm">
       <Stack gap="sm">
         <div>
-          <Text fw={600} size="lg">Batch History</Text>
+          <Text fw={600} size="lg">
+            Batch History
+          </Text>
           <Text size="sm" c="dimmed">
-            Previously created print batches. Open a batch to download receipts, retry failures or reprint.
+            Previously created print batches. Open a batch to download receipts, retry failures or
+            reprint.
           </Text>
         </div>
 
@@ -428,9 +442,12 @@ function PrintHistoryPage() {
             <Stack gap="sm">
               <Group justify="space-between" wrap="nowrap">
                 <Stack>
-                  <Text fw={600} size="sm">Batch details</Text>
+                  <Text fw={600} size="sm">
+                    Batch details
+                  </Text>
                   <Text size="xs" c="dimmed">
-                    {viewing.totalReceipts} receipts • {viewing.successfulPrints} succeeded • {viewing.failedPrints} failed
+                    {viewing.totalReceipts} receipts • {viewing.successfulPrints} succeeded •{' '}
+                    {viewing.failedPrints} failed
                   </Text>
                 </Stack>
                 <Group gap="xs">
@@ -492,7 +509,9 @@ function PrintHistoryPage() {
                     const destination = [
                       receipt.destinationCity,
                       [receipt.destinationState, receipt.destinationZip].filter(Boolean).join(' ')
-                    ].filter(Boolean).join(', ')
+                    ]
+                      .filter(Boolean)
+                      .join(', ')
                     return (
                       <Table.Tr key={receipt.id}>
                         <Table.Td>{receipt.invoiceNumber}</Table.Td>

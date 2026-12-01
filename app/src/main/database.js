@@ -235,6 +235,13 @@ const migrations = [
       CREATE INDEX batch_receipts_batch_id_idx ON batch_receipts(batch_id);
       CREATE INDEX batch_receipts_receipt_id_idx ON batch_receipts(receipt_id);
     `
+  },
+  {
+    version: 6,
+    sql: `
+      -- Partial vs full cut preference, stored alongside cut_after_print.
+      ALTER TABLE printer_profiles ADD COLUMN partial_cut INTEGER NOT NULL DEFAULT 0 CHECK (partial_cut IN (0, 1));
+    `
   }
 ]
 
@@ -390,6 +397,7 @@ function mapPrinter(row) {
     dotDensity: row.dot_density ?? 8,
     encoding: row.encoding,
     cutAfterPrint: Boolean(row.cut_after_print),
+    partialCut: Boolean(row.partial_cut),
     feedLinesAfterPrint: row.feed_lines_after_print,
     timeoutMs: row.timeout_ms,
     createdAt: row.created_at,
@@ -567,10 +575,13 @@ export function createDatabaseStore(databasePath) {
       }
       const encoding = requiredText(input?.encoding ?? 'CP437', 'Printer encoding')
       const cutAfterPrint = input?.cutAfterPrint ?? true
+      const partialCut = input?.partialCut ?? false
       const feedLinesAfterPrint = input?.feedLinesAfterPrint ?? 0
       const timeoutMs = input?.timeoutMs ?? 5000
       if (typeof cutAfterPrint !== 'boolean')
         throw new Error('Cut after print must be true or false')
+      if (typeof partialCut !== 'boolean')
+        throw new Error('Partial cut must be true or false')
       if (!Number.isInteger(feedLinesAfterPrint) || feedLinesAfterPrint < 0) {
         throw new Error('Feed lines must be a non-negative integer')
       }
@@ -586,8 +597,8 @@ export function createDatabaseStore(databasePath) {
              (id, name, connection_type, network_host, network_port, system_printer_name,
               usb_vendor_id, usb_product_id,
               paper_width_mm, printable_width_mm, character_width, dot_density, encoding,
-              cut_after_print, feed_lines_after_print, timeout_ms, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              cut_after_print, partial_cut, feed_lines_after_print, timeout_ms, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              name = excluded.name,
              connection_type = excluded.connection_type,
@@ -602,6 +613,7 @@ export function createDatabaseStore(databasePath) {
              dot_density = excluded.dot_density,
              encoding = excluded.encoding,
              cut_after_print = excluded.cut_after_print,
+              partial_cut = excluded.partial_cut,
              feed_lines_after_print = excluded.feed_lines_after_print,
              timeout_ms = excluded.timeout_ms,
              updated_at = excluded.updated_at`
@@ -621,6 +633,7 @@ export function createDatabaseStore(databasePath) {
           dotDensity,
           encoding,
           cutAfterPrint ? 1 : 0,
+          partialCut ? 1 : 0,
           feedLinesAfterPrint,
           timeoutMs,
           existing?.createdAt ?? timestamp,
@@ -996,10 +1009,10 @@ export function createDatabaseStore(databasePath) {
       const receipts = links.map((link) => {
         const row = database.prepare('SELECT * FROM invoices WHERE id = ?').get(link.receipt_id)
         if (!row) return null
-        return {
-          ...mapInvoice(row),
-          printStatus: link.print_status
-        }
+        // The invoice row owns the print status: it is written by every print
+        // attempt. batch_receipts.print_status was never written and stayed at
+        // its 'pending' default, so it cannot be used to find failed receipts.
+        return mapInvoice(row)
       }).filter(Boolean)
       return {
         id: batch.id,

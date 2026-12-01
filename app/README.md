@@ -44,30 +44,30 @@ A single row in `printer_profiles` describes the printer. The connection type is
 
 ### LAN printer
 
-| Field | Description |
-|---|---|
-| Connection type | `network` |
+| Field             | Description                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Connection type   | `network`                                                                                                          |
 | Printer host / IP | The printer's IP address (read it from the printer's self-test page — hold Feed while powering on, on most models) |
-| Port | TCP port, normally `9100` |
+| Port              | TCP port, normally `9100`                                                                                          |
 
 There is no discovery on this path: a raw port-9100 printer is invisible to Windows. Type the IP directly. The **Test current settings** button opens the socket, sends a small ESC/POS test receipt, and reports bytes sent or the exact socket error (timeout, refused, DNS) if it cannot connect.
 
 ### USB printer
 
-| Field | Description |
-|---|---|
-| Connection type | `usb` |
-| USB device | Choose from discovered USB printer-class devices (`vendorId:productId`) |
+| Field           | Description                                                             |
+| --------------- | ----------------------------------------------------------------------- |
+| Connection type | `usb`                                                                   |
+| USB device      | Choose from discovered USB printer-class devices (`vendorId:productId`) |
 
 USB device names are not shown — only vendor/product IDs, which is all `retail-print-kit` exposes. Known vendor IDs: Epson `0x04b8`, Star Micronics `0x0519`, Bixolon `0x1504`, Citizen `0x1d90`. Prefer an Epson or Bixolon ESC/POS model.
 
 ## Paper width
 
-| Field | 80 mm | 58 mm |
-|---|---|---|
-| `paperWidthMm` | 80 | 58 |
-| `printableWidthMm` | 72 | 50 |
-| `characterWidth` | 48 | 32 |
+| Field              | 80 mm | 58 mm |
+| ------------------ | ----- | ----- |
+| `paperWidthMm`     | 80    | 58    |
+| `printableWidthMm` | 72    | 50    |
+| `characterWidth`   | 48    | 32    |
 
 Presets live in `src/shared/paper.js` and are derived on save. Dot density (8 dots/mm), encoding (CP437), cut (on), feed (2 lines) and timeout (5 s) stay in the profile row with fixed defaults.
 
@@ -105,7 +105,7 @@ USB support should not be advertised until USB hardware printing passes.
 
 ## Releasing an update
 
-1. Bump the version in `package.json` (e.g. `1.0.0` → `1.0.1`).
+1. Bump the version in `package.json` (e.g. `1.0.0` → `1.0.2`).
 2. Build the Windows installer:
 
    ```powershell

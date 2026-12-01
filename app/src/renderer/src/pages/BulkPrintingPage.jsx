@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useForm } from '@mantine/form'
-import { Button, Group, Menu, Modal, Paper, Stack, Text, ThemeIcon } from '@mantine/core'
+import { useCallback, useEffect, useRef } from 'react'
+import { Button, Group, Menu, Modal, Paper, Progress, Stack, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
   IconChevronDown,
   IconCloudUpload,
   IconFileTypeCsv,
   IconFileTypeXls,
-  IconPrinter
+  IconPrinter,
+  IconRefresh
 } from '@tabler/icons-react'
-import { splitSenderContact } from '../../../shared/invoice.js'
-import InvoiceForm from '../invoice/InvoiceForm.jsx'
+import { parseMoneyToMinorUnits } from '../../../shared/invoice.js'
+import { NewInvoiceEditor } from './NewInvoicePage.jsx'
 import { useBulkPrinting } from './bulk/useBulkPrinting.js'
 import { PreviewTable } from './bulk/PreviewTable.jsx'
 import { ValidationPanel } from './bulk/ValidationPanel.jsx'
@@ -43,6 +43,9 @@ export default function BulkPrintingPage() {
     progress,
     batchId,
     batchNumber,
+    printQueue,
+    currentPrintingIndex,
+    printResults,
     // Actions
     handleTemplateDownload,
     handleFileChange,
@@ -52,6 +55,7 @@ export default function BulkPrintingPage() {
     handleToggleAll,
     handleCancel,
     handlePrintAll,
+    handleRetryFailed,
     handleEditStart,
     handleEditSave,
     handleEditCancel
@@ -59,8 +63,15 @@ export default function BulkPrintingPage() {
 
   const isPrinting = status === 'printing'
   const fileInputRef = useRef(null)
+  const printProgressRef = useRef(null)
 
-  const editForm = useForm()
+  // Scroll the print progress container into view when printing starts.
+  useEffect(() => {
+    if (isPrinting && printProgressRef.current) {
+      printProgressRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [isPrinting])
+
   const handleRemoveFileWithReset = useCallback(() => {
     handleRemoveFile()
     // Reset the native file input so re-picking the same file fires onChange again.
@@ -111,36 +122,55 @@ export default function BulkPrintingPage() {
     }
   }, [handlePrintAll, succeededCount, failedCount, batchId, batchNumber])
 
+  const handleRetryFailedWithFeedback = useCallback(async () => {
+    const result = await handleRetryFailed(window.invoiceApi)
+    if (result?.error) {
+      notifications.show({ color: 'red', title: 'Retry failed', message: result.error })
+      return
+    }
+    notifications.show({
+      color: result.failed === 0 ? 'green' : 'orange',
+      title: 'Retry complete',
+      message: `${result.recovered} recovered • ${result.failed} still failing.`
+    })
+  }, [handleRetryFailed])
+
   // The entry currently being edited via the invoice form modal.
   const editingEntry = validation?.rows.find((r) => r.rowNumber === editingRowNumber)?.entry ?? null
 
-  // The form edits the contact in three parts and the weight in lb/oz, while
-  // the imported row keeps both as single strings.
-  const editingFormValues = useMemo(() => {
-    if (!editingEntry) return null
-    return {
-      ...editingEntry,
-      ...splitSenderContact(editingEntry.senderContact),
-      weightLb: editingEntry.weightLb ?? '',
-      weightOz: editingEntry.weightOz ?? ''
-    }
-  }, [editingEntry])
+  // Build a DB-shaped invoice so NewInvoiceEditor (the same component the
+  // invoice page uses) pre-fills its form from this bulk row.
+  const editInvoice = editingEntry
+    ? {
+        id: `bulk-row-${editingRowNumber}`,
+        invoiceNumber: editingEntry.invoiceNumber || '',
+        invoiceDate: editingEntry.date,
+        invoiceTime: editingEntry.time,
+        subtotal: parseMoneyToMinorUnits(editingEntry.price),
+        trackingNumber: editingEntry.trackingNumber,
+        senderName: editingEntry.senderName,
+        senderStreet: editingEntry.senderStreet,
+        senderCity: editingEntry.senderCity,
+        senderState: editingEntry.senderState,
+        senderZip: editingEntry.senderZip,
+        senderContact: editingEntry.senderContact,
+        shippingService: editingEntry.service,
+        destinationCity: editingEntry.destCity,
+        destinationState: editingEntry.destState,
+        destinationZip: editingEntry.destZip,
+        packageWeight: editingEntry.weight || '',
+        expectedDeliveryDate: editingEntry.expectedDeliveryDate || '',
+        currency: 'USD'
+      }
+    : null
 
-  // Keep the modal form in sync with the row being edited.
-  useEffect(() => {
-    if (editingFormValues) {
-      editForm.setInitialValues(editingFormValues)
-    }
-  }, [editingFormValues, editForm])
-
-  const handleEditModalSave = useCallback(() => {
-    if (!editingRowNumber) return
-    const formValidation = editForm.validate()
-    if (formValidation.hasErrors) return
-    const values = editForm.getValues()
-    handleEditSave(editingRowNumber, values)
-    editForm.reset()
-  }, [editingRowNumber, handleEditSave, editForm])
+  const handleEditModalSave = useCallback(
+    (values) => {
+      if (!editingRowNumber) return
+      handleEditSave(editingRowNumber, values)
+    },
+    [editingRowNumber, handleEditSave]
+  )
 
   return (
     <Paper
@@ -325,23 +355,81 @@ export default function BulkPrintingPage() {
           </Paper>
         )}
 
-        {/* Printing progress */}
-        {isPrinting && (
-          <Paper withBorder radius="md" p="md">
-            <PrintProgress
-              current={currentReceipt}
-              total={totalReceipts}
-              succeeded={succeededCount}
-              failed={failedCount}
-              progress={progress}
-              status={status}
-              onCancel={handleCancel}
-            />
+        {/* Print results: shows the live queue while printing, then the summary + failed rows when done. */}
+        {status !== 'idle' && (
+          <Paper ref={printProgressRef} withBorder radius="md" p="md" style={{ overflowY: 'auto' }}>
+            {status === 'printing' ? (
+              <PrintProgress
+                current={currentReceipt}
+                total={totalReceipts}
+                succeeded={succeededCount}
+                failed={failedCount}
+                progress={progress}
+                status={status}
+                onCancel={handleCancel}
+                printQueue={printQueue}
+                currentPrintingIndex={currentPrintingIndex}
+              />
+            ) : (
+              <Stack gap="sm">
+                <Group justify="space-between" wrap="nowrap">
+                  <Text fw={600} size="sm">
+                    Print results
+                  </Text>
+                  <Text size="sm">
+                    {succeededCount} of {totalReceipts} printed
+                  </Text>
+                </Group>
+                <Progress value={100} />
+
+                {(() => {
+                  const failedResults = printResults.filter((r) => r.status === 'failed')
+                  if (failedResults.length === 0) return null
+                  return (
+                    <Stack gap="sm" style={{ maxHeight: 300, overflowY: 'auto' }}>
+                      <Group justify="space-between" align="center">
+                        <Text fw={600} size="sm" color="red">
+                          Failed to print
+                        </Text>
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          color="orange"
+                          leftSection={<IconRefresh size={14} stroke={1.5} />}
+                          onClick={handleRetryFailedWithFeedback}
+                        >
+                          Retry Failed ({failedResults.length})
+                        </Button>
+                      </Group>
+                      {failedResults.map((result) => (
+                        <Paper
+                          key={result.rowNumber}
+                          p="xs"
+                          radius="sm"
+                          withBorder
+                          style={{ borderLeft: '3px solid #dc3545' }}
+                        >
+                          <Group wrap="nowrap" align="flex-start" gap="xs">
+                            <Text size="xs" fw={600}>
+                              Row {result.rowNumber}
+                            </Text>
+                            <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }}>
+                              {result.entry.trackingNumber || '—'}
+                            </Text>
+                          </Group>
+                          <Text size="xs">{result.error || 'Print failed'}</Text>
+                        </Paper>
+                      ))}
+                    </Stack>
+                  )
+                })()}
+              </Stack>
+            )}
           </Paper>
         )}
       </Stack>
 
-      {/* Edit receipt modal: opens the invoice form for the selected CSV row. */}
+      {/* Edit receipt modal: opens the invoice form (with preview) for the selected CSV row. */}
       <Modal
         opened={Boolean(editingRowNumber && editingEntry)}
         onClose={handleEditCancel}
@@ -350,11 +438,12 @@ export default function BulkPrintingPage() {
         centered
       >
         {editingEntry && (
-          <InvoiceForm
-            form={editForm}
-            title={`Edit receipt ${editingEntry.trackingNumber || editingRowNumber}`}
+          <NewInvoiceEditor
+            key={editingRowNumber}
+            bootstrap={null}
+            editInvoice={editInvoice}
             onPrint={handleEditModalSave}
-            printing={false}
+            buttonLabel="Save"
           />
         )}
       </Modal>

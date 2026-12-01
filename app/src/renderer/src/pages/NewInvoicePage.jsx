@@ -64,7 +64,7 @@ function requiredValue(label) {
   return (value) => (String(value ?? '').trim() ? null : `${label} is required`)
 }
 
-function NewInvoiceEditor({ bootstrap, editInvoice = null }) {
+export function NewInvoiceEditor({ bootstrap, editInvoice = null, onPrint, buttonLabel = 'Print' }) {
   const initialValues = editInvoice
     ? { ...createInitialValues(bootstrap), ...storedShippingReceiptToDraft(editInvoice) }
     : createInitialValues(bootstrap)
@@ -120,6 +120,12 @@ function NewInvoiceEditor({ bootstrap, editInvoice = null }) {
       return
     }
 
+    // When a caller supplies onPrint (e.g. bulk edit), hand off the values and skip the actual print. Otherwise print through the app API as before.
+    if (onPrint) {
+      onPrint(form.getValues())
+      return
+    }
+
     let payload
     try {
       payload = normalizeShippingReceiptDraft(form.getValues(), invoiceId)
@@ -159,7 +165,7 @@ function NewInvoiceEditor({ bootstrap, editInvoice = null }) {
     } finally {
       setPrinting(false)
     }
-  }, [form, invoiceId])
+  }, [form, invoiceId, onPrint])
 
   return (
     <Flex gap="sm" mih={0} style={{ height: '100%' }}>
@@ -175,6 +181,7 @@ function NewInvoiceEditor({ bootstrap, editInvoice = null }) {
           title={editInvoice ? 'Edit receipt' : 'New receipt'}
           onPrint={handlePrint}
           printing={printing}
+          buttonLabel={buttonLabel}
         />
       </Flex>
 

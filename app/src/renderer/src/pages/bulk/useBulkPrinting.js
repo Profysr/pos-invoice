@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { parseCsv } from './csv.js'
 import { validateCsvImport, buildCsvTemplate, formatWeight, REQUIRED_FIELDS } from './validation.js'
 import { formatSenderContact } from '../../../../shared/invoice.js'
-import { runBatchPrint } from './runBatch.js'
+import { runBatchPrint, buildInvoicePayload } from './runBatch.js'
 
 // .xlsx / .xlsm are read by the main process; everything else is treated as CSV.
 function isSpreadsheet(fileName) {
@@ -32,6 +32,11 @@ export function useBulkPrinting(api) {
   const [batchId, setBatchId] = useState(null)
   const [batchNumber, setBatchNumber] = useState('')
   const cancelledRef = useRef(false)
+
+  // Per-row print queue: { rowNumber, entry, status: 'pending'|'printing'|'succeeded'|'failed', error, invoiceId }
+  const [printQueue, setPrintQueue] = useState([])
+  const [currentPrintingIndex, setCurrentPrintingIndex] = useState(-1)
+  const [printResults, setPrintResults] = useState([]) // final per-entry outcomes after completion
 
   const validRows = validation ? validation.rows.filter((r) => r.isValid) : []
   const selectedValidRows = validRows.filter((r) => selectedRowNumbers.has(r.rowNumber))
@@ -235,6 +240,19 @@ export function useBulkPrinting(api) {
       setBatchId(null)
       cancelledRef.current = false
 
+      // Initialize the per-row print queue so the UI can show a live queue.
+      setPrintQueue(
+        selectedValidRows.map((r) => ({
+          rowNumber: r.rowNumber,
+          entry: r.entry,
+          status: 'pending',
+          error: undefined,
+          invoiceId: undefined
+        }))
+      )
+      setCurrentPrintingIndex(-1)
+      setPrintResults([])
+
       let cancelled
       try {
         const printer = await api.getPrinter()
@@ -247,18 +265,38 @@ export function useBulkPrinting(api) {
         }
 
         const entries = selectedValidRows.map((r) => r.entry)
+        const onProgress = (outcome) => {
+          setCurrentPrintingIndex(outcome.index)
+          setPrintQueue((prev) =>
+            prev.map((q, idx) => (idx === outcome.index ? { ...q, status: outcome.status, invoiceId: outcome.invoiceId, error: outcome.error } : q))
+          )
+          if (outcome.status === 'succeeded') {
+            setSucceededCount((c) => c + 1)
+          } else if (outcome.status === 'failed') {
+            setFailedCount((c) => c + 1)
+          }
+          setCurrentReceipt(outcome.index + 1)
+        }
+
         const result = await runBatchPrint({
           api,
           entries,
-          onCancelled: () => cancelledRef.current
+          onCancelled: () => cancelledRef.current,
+          onProgress
         })
         cancelled = result.cancelled
+        // runBatchPrint reports the row index; the preview row number is what
+        // the user recognizes, so carry it into every outcome.
+        setPrintResults(
+          (result.results ?? []).map((outcome) => ({
+            ...outcome,
+            rowNumber: selectedValidRows[outcome.index]?.rowNumber
+          }))
+        )
         if (!cancelled) {
           setBatchId(result.batchId)
           setBatchNumber(result.batchNumber || '')
           setCurrentReceipt(result.receiptIds.length)
-          setSucceededCount(result.succeeded)
-          setFailedCount(result.failed)
 
           const statusResult =
             result.failed === 0
@@ -275,6 +313,81 @@ export function useBulkPrinting(api) {
       }
     },
     [canPrint, selectedValidRows]
+  )
+
+  // Retry only the receipts that failed in the last run. The batch owns the
+  // receipt statuses, so the results are read back from it afterwards.
+  const handleRetryFailed = useCallback(
+    async (api) => {
+      if (!batchId) return { error: 'No batch to retry.' }
+      const failedResults = printResults.filter((r) => r.status === 'failed')
+      if (failedResults.length === 0) return { error: 'No failed receipts to retry.' }
+
+      const previousStatus = status
+      setStatus('printing')
+      setCurrentReceipt(0)
+      setTotalReceipts(failedResults.length)
+      setPrintQueue(
+        failedResults.map((r) => ({
+          rowNumber: r.rowNumber,
+          entry: r.entry,
+          status: 'printing',
+          error: r.error,
+          invoiceId: r.invoiceId
+        }))
+      )
+      setCurrentPrintingIndex(-1)
+
+      try {
+        const result = await api.retryFailedBatch(batchId)
+        const batch = await api.getBatch(batchId)
+        const statuses = new Map(batch.receipts.map((r) => [r.id, r.printStatus]))
+        const results = printResults.map((r) => {
+          const receiptStatus = statuses.get(r.invoiceId)
+          if (receiptStatus === 'succeeded') return { ...r, status: 'succeeded', error: undefined }
+          if (receiptStatus === 'failed') return { ...r, status: 'failed' }
+          return { ...r }
+        })
+
+        // A receipt that was never stored is not part of the batch, so it is
+        // printed directly instead of staying failed forever.
+        let recovered = result.success
+        for (const row of results) {
+          if (row.status !== 'failed' || statuses.has(row.invoiceId)) continue
+          const payload = buildInvoicePayload({
+            entry: row.entry,
+            index: row.index,
+            invoiceId: row.invoiceId
+          })
+          try {
+            const printed = await api.printInvoice(payload)
+            if (printed?.print?.status === 'succeeded') {
+              row.status = 'succeeded'
+              row.error = undefined
+              recovered++
+            }
+          } catch {
+            // Keeps the error that is already shown on the row.
+          }
+        }
+
+        setPrintResults(results)
+        const succeeded = results.filter((r) => r.status === 'succeeded').length
+        const failed = results.filter((r) => r.status === 'failed').length
+        setSucceededCount(succeeded)
+        setFailedCount(failed)
+        // The retry only covered the failed rows, so the totals go back to the
+        // whole run before the summary is shown again.
+        setTotalReceipts(printResults.length)
+        setCurrentReceipt(printResults.length)
+        setStatus(failed === 0 ? 'completed' : succeeded === 0 ? 'failed' : 'partially_failed')
+        return { recovered, failed }
+      } catch (error) {
+        setStatus(previousStatus)
+        return { error: error instanceof Error ? error.message : String(error) }
+      }
+    },
+    [batchId, printResults, status]
   )
 
   return {
@@ -299,6 +412,9 @@ export function useBulkPrinting(api) {
     progress,
     batchId,
     batchNumber,
+    printQueue,
+    currentPrintingIndex,
+    printResults,
     // Actions
     handleTemplateDownload,
     handleFileChange,
@@ -308,6 +424,7 @@ export function useBulkPrinting(api) {
     handleToggleAll,
     handleCancel,
     handlePrintAll,
+    handleRetryFailed,
     handleEditStart,
     handleEditSave,
     handleEditCancel,

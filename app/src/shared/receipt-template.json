@@ -120,7 +120,8 @@
       "type": "text",
       "value": "{{shipping.destination}}",
       "style": "normal",
-      "align": "left"
+      "align": "left",
+      "font": "B"
     },
     {
       "type": "if",
@@ -130,18 +131,21 @@
           "type": "text",
           "value": "Weight: {{shipping.weight}}",
           "style": "normal",
-          "align": "left"
+          "align": "left",
+          "font": "B"
         }
       ]
     },
     {
       "type": "text",
-      "value": "Expected Delivery Date:"
+      "value": "Expected Delivery Date:",
+      "font": "B"
     },
     {
       "type": "text",
       "value": "       {{shipping.expectedDelivery}}",
-      "align": "left"
+      "align": "left",
+      "font": "B"
     },
     {
       "type": "newline",
