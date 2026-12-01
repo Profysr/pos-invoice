@@ -6,6 +6,7 @@ import { UsbTransport } from 'retail-print-kit/usb'
 import { FakeTransport } from '../tests/helpers/fake-transport.js'
 import { makeReceiptData } from '../src/shared/invoice.js'
 import {
+  encodePrinterTest,
   encodeReceipt,
   sendReceipt
 } from '../src/main/receipt-printing.js'
@@ -218,6 +219,18 @@ test('sendReceipt prints to a controlled TCP server exactly once', async (t) => 
   assert.equal(received[0], 0x1b)
   assert.equal(received[1], 0x40, 'ESC @ initialization')
   assert.ok(received.toString('latin1').includes('Prepaid Mail'), 'receipt body delivered')
+})
+
+test('encodePrinterTest sends two short lines instead of a full receipt', () => {
+  const bytes = encodePrinterTest('USB 0x4b8:0x202')
+  const text = bytes.toString('latin1')
+
+  assert.equal(bytes[0], 0x1b)
+  assert.equal(bytes[1], 0x40, 'ESC @ initialization')
+  assert.ok(text.includes('PRINTER TEST OK'))
+  assert.ok(text.includes('USB 0x4b8:0x202'))
+  assert.equal(text.split('\n').filter(Boolean).length, 2, 'exactly two text lines')
+  assert.ok(bytes.length < 60, 'test payload stays small')
 })
 
 test('encodeEscPos encodes raster ops for a logo-shaped op', () => {

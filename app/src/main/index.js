@@ -8,7 +8,7 @@ import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
 import { reprintBatch, retryFailedBatch } from './batch-printing.js'
-import { encodeReceipt, sendReceipt } from './receipt-printing.js'
+import { encodePrinterTest, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
 import { defaultPrinterProfile } from '../shared/paper.js'
@@ -41,6 +41,17 @@ function defaultCompany() {
 
 function defaultPrinter() {
   return defaultPrinterProfile()
+}
+
+// Short description of the connection, printed on the test page.
+function printerTarget(profile) {
+  if (profile.connectionType === 'network') {
+    return `${profile.networkHost}:${profile.networkPort}`
+  }
+  if (!profile.usbVendorId || !profile.usbProductId) {
+    return 'USB printer'
+  }
+  return `USB 0x${Number(profile.usbVendorId).toString(16)}:0x${Number(profile.usbProductId).toString(16)}`
 }
 
 function localDateParts(date = new Date()) {
@@ -230,30 +241,15 @@ function registerIpcHandlers() {
     database.savePrinter({ ...values, id: 'default' })
   )
 
-  // Runs the same code path as a real print with a short test job, without saving anything. Returns { ok, message } instead of throwing so the notification shows the raw transport error without an IPC prefix.
+  // Runs the same code path as a real print with a two-line test job, without saving anything. Returns { ok, message } instead of throwing so the notification shows the raw transport error without an IPC prefix.
   ipcMain.handle('printer:test', async (_event, values) => {
     const profile = { ...defaultPrinter(), ...values }
-    const testReceipt = {
-      subtotal: 0,
-      shippingFrom: 'PRINTER TEST',
-      invoiceDate: '',
-      invoiceTime: '',
-      shippingService: `${profile.paperWidthMm} mm paper, ${profile.characterWidth} characters per line`,
-      destinationAddress: '',
-      packageWeight: '',
-      expectedDeliveryDate: '',
-      trackingNumber: '',
-      currency: 'USD'
-    }
+    const target = printerTarget(profile)
 
     try {
-      const bytes = await encodeReceipt(testReceipt, profile)
+      const bytes = encodePrinterTest(target)
       const transport = createPrinterTransport(profile)
       await sendBytes(transport, bytes)
-      const target =
-        profile.connectionType === 'network'
-          ? `${profile.networkHost}:${profile.networkPort}`
-          : 'USB printer'
       return { ok: true, message: `Sent ${bytes.length} bytes to ${target}.` }
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }

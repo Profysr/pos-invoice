@@ -467,7 +467,7 @@ test('legacy system printer rows survive migrations to version 6', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 5, 'database migrated to version 5')
+  assert.equal(store.getVersion(), 6, 'database migrated to version 6')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')

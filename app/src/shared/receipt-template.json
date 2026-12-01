@@ -5,7 +5,7 @@
   "blocks": [
     {
       "type": "newline",
-      "count": 2
+      "count": 1
     },
     {
       "type": "image",
@@ -144,10 +144,6 @@
       "align": "left"
     },
     {
-      "type": "newline",
-      "count": 1
-    },
-    {
       "type": "text",
       "value": "Tracking #:",
       "style": "b"
@@ -175,10 +171,6 @@
           "align": "RIGHT"
         }
       ]
-    },
-    {
-      "type": "newline",
-      "count": 1
     },
     {
       "type": "row",
@@ -289,12 +281,12 @@
     },
     {
       "type": "feed",
-      "value": 3,
-      "lines": 3
+      "value": 1,
+      "lines": 1
     },
     {
       "type": "cut",
-      "feed": 5,
+      "feed": 3,
       "partial": false
     }
   ]
