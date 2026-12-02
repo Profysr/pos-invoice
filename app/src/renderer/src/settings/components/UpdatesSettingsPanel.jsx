@@ -1,7 +1,17 @@
 import { Alert, Button, Group, Loader, Stack, Text } from '@mantine/core'
 import { IconCloudDownload } from '@tabler/icons-react'
 
-function UpdatesSettingsPanel({ status, updateInfo, downloading, error, onCheck, onDownload }) {
+function UpdatesSettingsPanel({
+  status,
+  updateInfo,
+  currentVersion,
+  latestVersion,
+  downloading,
+  error,
+  reason,
+  onCheck,
+  onDownload
+}) {
   return (
     <Stack gap="md">
       <div>
@@ -11,6 +21,11 @@ function UpdatesSettingsPanel({ status, updateInfo, downloading, error, onCheck,
         <Text size="xs" c="dimmed" mt={4}>
           Check for the latest application improvements and fixes.
         </Text>
+        {currentVersion && (
+          <Text size="xs" c="dimmed" mt={4}>
+            Current version: {currentVersion}
+          </Text>
+        )}
       </div>
 
       {status === 'checking' && (
@@ -24,13 +39,22 @@ function UpdatesSettingsPanel({ status, updateInfo, downloading, error, onCheck,
 
       {status === 'available' && (
         <Alert color="blue" title="Update available">
-          Version {updateInfo?.version} is ready to download.
+          Version {updateInfo?.version} is ready to download. You are running version{' '}
+          {updateInfo?.currentVersion || currentVersion}.
         </Alert>
       )}
 
       {status === 'uptodate' && (
-        <Alert color="green" title="You're up to date">
-          You are running the latest application version.
+        <Alert color="green" title={`You're up to date — version ${currentVersion}`}>
+          {latestVersion && latestVersion !== currentVersion
+            ? `You are running version ${currentVersion}. Latest published version is ${latestVersion}.`
+            : `You are running version ${currentVersion}, which is the latest published version.`}
+        </Alert>
+      )}
+
+      {status === 'unavailable' && (
+        <Alert color="yellow" title="Updates unavailable">
+          {reason}. You are running version {currentVersion}.
         </Alert>
       )}
 
