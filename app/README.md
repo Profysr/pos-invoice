@@ -260,6 +260,7 @@ USB support should not be advertised until USB hardware printing passes.
 4. Create the release at https://github.com/Profysr/pos-invoice/releases:
    - Tag version: `v1.0.1`
    - Attach `release/Invoice Generator Setup 1.0.1.exe` and `release/Invoice Generator Setup 1.0.1.exe.blockmap`.
+   - Attach `release/latest.yml` (the update feed the app reads).
    - Set as the latest release and publish.
 
 Users on the previous version will then see **Check for updates** in Settings → Updates and can download and install the new version.

@@ -19,10 +19,10 @@ let paths
 let mainWindow
 let pdfWindow = null
 
-const isProduction = process.env.NODE_ENV === 'production'
 let updateChecker = null
 
-if (isProduction) {
+// A packaged app has no NODE_ENV set, so the updater is gated on app.isPackaged.
+if (app.isPackaged) {
   autoUpdater.autoDownload = false
   autoUpdater.on('update-downloaded', () => {
     autoUpdater.quitAndInstall()
@@ -174,22 +174,40 @@ function registerIpcHandlers() {
   }))
 
   ipcMain.handle('updates:check', async () => {
+    const currentVersion = app.getVersion()
     if (!updateChecker) {
-      return { available: false, reason: 'Updates are only available in the installed version.' }
+      return {
+        available: false,
+        currentVersion,
+        reason: 'Updates are only available in the installed version.'
+      }
     }
     try {
       const result = await updateChecker.check()
-      const info = result?.updateInfo
-      if (!info) return { available: false }
+      // checkForUpdates() resolves to null when the app is not installed.
+      if (!result) {
+        return {
+          available: false,
+          currentVersion,
+          reason: 'Updates are only available in the installed version.'
+        }
+      }
+      const latestVersion = result.updateInfo?.version || null
+      if (!result.isUpdateAvailable) {
+        return { available: false, currentVersion, latestVersion }
+      }
       return {
         available: true,
-        version: info.version,
-        releaseNotes: info.releaseNotes,
-        files: info.files
+        currentVersion,
+        latestVersion,
+        version: latestVersion,
+        releaseNotes: result.updateInfo.releaseNotes,
+        files: result.updateInfo.files
       }
     } catch (error) {
       return {
         available: false,
+        currentVersion,
         error: error instanceof Error ? error.message : String(error)
       }
     }

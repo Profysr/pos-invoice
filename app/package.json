@@ -25,6 +25,12 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Profysr",
+      "repo": "pos-invoice",
+      "private": false
     }
   },
   "scripts": {
