@@ -209,7 +209,7 @@ Presets live in `src/shared/paper.js` and are derived on save. Dot density (8 do
 
 ## Preview and print use one canonical receipt
 
-The on-screen preview and the ESC/POS print output originate from the same receipt operations (`src/shared/receipt.js`). All receipt layout — block order, alignment, column widths and the logo image — lives in `src/shared/receipt-template.json`, so it can be edited at the [retail-print-kit designer](https://arka162.github.io/retail-print-kit/designer/) and re-imported without touching source code. Physical output cannot be guaranteed pixel-identical to a browser because browser fonts and printer fonts differ, but both outputs are generated from the same operations.
+The on-screen preview and the ESC/POS print output originate from the same receipt operations (`src/shared/receipt.js`). All receipt layout — block order, alignment, column widths and the logo image — lives in `src/shared/new-template.json`, so it can be edited at the [retail-print-kit designer](https://arka162.github.io/retail-print-kit/designer/) and re-imported without touching source code. Physical output cannot be guaranteed pixel-identical to a browser because browser fonts and printer fonts differ, but both outputs are generated from the same operations.
 
 ## Test print
 
