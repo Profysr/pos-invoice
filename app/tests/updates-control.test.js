@@ -6,8 +6,11 @@ import { renderToString } from 'react-dom/server'
 import { MantineProvider } from '@mantine/core'
 
 async function loadControl(server) {
-  const { default: UpdatesControl, updateButtonState } = await server.ssrLoadModule(
+  const { default: UpdatesControl } = await server.ssrLoadModule(
     '/src/renderer/src/layout/UpdatesControl.jsx'
+  )
+  const { updateButtonState } = await server.ssrLoadModule(
+    '/src/renderer/src/layout/updateButtonState.js'
   )
   return { UpdatesControl, updateButtonState }
 }

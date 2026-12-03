@@ -2,25 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Loader, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { IconRefresh } from '@tabler/icons-react'
-
-const LABELS = {
-  idle: 'Check for updates',
-  checking: 'Checking…',
-  available: 'Download update',
-  downloading: 'Downloading…',
-  downloaded: 'Restart & install',
-  none: 'Check again',
-  error: 'Try again',
-  inactive: 'Updates unavailable'
-}
-
-// Exported for tests: the button's label and whether it can be clicked.
-export function updateButtonState(status, progress = 0) {
-  return {
-    label: status === 'downloading' ? `Downloading ${Math.round(progress)}%` : LABELS[status],
-    disabled: status === 'checking' || status === 'downloading' || status === 'inactive'
-  }
-}
+import { updateButtonState } from './updateButtonState'
 
 function UpdatesControl({ collapsed = false }) {
   const [status, setStatus] = useState('idle')
@@ -99,6 +81,7 @@ function UpdatesControl({ collapsed = false }) {
         size="xs"
         variant="light"
         px={collapsed ? 0 : undefined}
+        classNames={{ section: 'app-update-section' }}
         leftSection={status === 'checking' ? <Loader size={14} /> : <IconRefresh size={14} />}
         disabled={disabled}
         onClick={handleClick}

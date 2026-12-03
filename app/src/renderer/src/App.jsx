@@ -15,6 +15,7 @@ const viewNames = {
 function App() {
   const [activeView, setActiveView] = useState('new-invoice')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
   const [invoiceSession, setInvoiceSession] = useState(0)
   const [editInvoice, setEditInvoice] = useState(null)
 
@@ -38,6 +39,8 @@ function App() {
         activeView={activeView}
         onNavigate={handleNavigate}
         onOpenSettings={() => setSettingsOpen(true)}
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((value) => !value)}
       />
       <div className="app-main">
         <AppToolbar viewName={viewNames[activeView]} />
