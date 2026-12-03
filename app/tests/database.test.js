@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 7)
+  assert.equal(store.getVersion(), 8)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -153,6 +153,50 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
   )
   assert.equal(store.getInvoice('invoice-1')?.id, 'invoice-1')
   assert.equal(store.listInvoices().rows.length, 1)
+})
+
+test('round-trips the payment and receipt details printed by the template', (t) => {
+  const { store } = createTestStore(t)
+  const invoice = {
+    id: 'invoice-payment',
+    invoiceNumber: 'INV-PAY-001',
+    invoiceDate: '2026-12-02',
+    invoiceTime: '16:38',
+    currency: 'usd',
+    trackingNumber: '9505515815016336289701',
+    cardName: 'MasterCard',
+    accountMasked: 'XXXXXXXXXXXX2786',
+    approval: '89905P',
+    transaction: '614',
+    aid: 'A0000000041010',
+    applicationLabel: 'MASTERCARD',
+    cardType: 'MASTERCARD',
+    ufn: '055445-0660',
+    receiptNumber: '840-59560144-1-8467728-2',
+    clerk: '09'
+  }
+  const items = [
+    { id: 'item-payment', description: 'Priority Mail', quantityMilli: 1000, unitPrice: 1200 }
+  ]
+
+  const saved = store.saveInvoice(invoice, items)
+  assert.equal(saved.cardName, 'MasterCard')
+  assert.equal(saved.accountMasked, 'XXXXXXXXXXXX2786')
+  assert.equal(saved.approval, '89905P')
+  assert.equal(saved.transaction, '614')
+  assert.equal(saved.aid, 'A0000000041010')
+  assert.equal(saved.applicationLabel, 'MASTERCARD')
+  assert.equal(saved.cardType, 'MASTERCARD')
+  assert.equal(saved.ufn, '055445-0660')
+  assert.equal(saved.receiptNumber, '840-59560144-1-8467728-2')
+  assert.equal(saved.clerk, '09')
+
+  // Clearing a field on update must clear the stored value, not leave the old one.
+  const cleared = store.saveInvoice({ ...invoice, cardName: '', clerk: '' }, items)
+  assert.equal(cleared.cardName, '')
+  assert.equal(cleared.clerk, '')
+  assert.equal(cleared.receiptNumber, '840-59560144-1-8467728-2')
+  assert.equal(cleared.aid, 'A0000000041010')
 })
 
 test('paginates and searches saved invoices', (t) => {
@@ -469,7 +513,7 @@ test('legacy system printer rows survive migrations to version 6', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 7, 'database migrated to version 7')
+  assert.equal(store.getVersion(), 8, 'database migrated to version 8')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')

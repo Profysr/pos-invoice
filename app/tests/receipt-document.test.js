@@ -24,7 +24,17 @@ const receipt = {
   destinationCity: 'DANBURY',
   destinationState: 'CT',
   destinationZip: '06810',
-  currency: 'USD'
+  currency: 'USD',
+  cardName: 'MasterCard',
+  accountMasked: 'XXXXXXXXXXXX2786',
+  approval: '89905P',
+  transaction: '614',
+  aid: 'A0000000041010',
+  applicationLabel: 'MASTERCARD',
+  cardType: 'MASTERCARD',
+  ufn: '055445-0660',
+  receiptNumber: '840-59560144-1-8467728-2',
+  clerk: '09'
 }
 
 const printer = { characterWidth: 42, paperWidthMm: 80, printableWidthMm: 72, dotDensity: 8 }
@@ -45,22 +55,20 @@ test('buildReceiptDocument returns data, profile and lifecycle-wrapped ops', () 
   const cut = ops.at(-1)
   assert.equal(cut.kind, 'cut', 'document ends with a cut')
   assert.equal(cut.partial, false)
-  assert.equal(cut.feed, 5, 'cut feed matches template')
+  assert.equal(cut.feed, 3, 'cut feed matches template')
 })
 
-test('the product marker never reaches the ops; product names become bold ops', () => {
+test('the product marker never reaches the ops', () => {
   const { ops } = buildReceiptDocument({ receiptData: receiptData(), printer })
   assert.ok(
     textOps(ops).every((op) => !op.text.includes('Prepaid Mail@')),
     'no internal marker in output'
   )
-  const productIndex = ops.findIndex((op) => op.kind === 'text' && op.text === 'Prepaid Mail')
-  assert.ok(productIndex > 0, 'product text present as its own op')
-  assert.deepEqual(ops[productIndex - 1], { kind: 'style', style: { bold: true, underline: 0 } })
-  assert.deepEqual(ops[productIndex + 1], { kind: 'style', style: { bold: false, underline: 0 } })
+  const productIndex = ops.findIndex((op) => op.kind === 'text' && op.text.includes('Prepaid Mail'))
+  assert.ok(productIndex > 0, 'product text present')
   assert.ok(
-    ops[productIndex + 2].text.startsWith(' '),
-    'qty after the product is outside the bold run'
+    textOps(ops).some((op) => op.text.includes('Prepaid Mail®')),
+    'product carries the registered trademark'
   )
 })
 
@@ -99,11 +107,13 @@ test('sanitization runs on every text op before output', () => {
 
 test('the template logo renders as init, explicit alignment, then raster ops', () => {
   const { ops } = buildReceiptDocument({ receiptData: receiptData(), printer })
+  const imageBlock = RECEIPT_TEMPLATE.blocks.find((block) => block.type === 'image')
+  assert.ok(imageBlock, 'template has an image block')
   assert.deepEqual(ops[0], { kind: 'init' })
-  assert.deepEqual(ops[2], { kind: 'align', align: 'center' }, 'alignment comes from the image block')
-  const raster = ops[3]
+  assert.deepEqual(ops[1], { kind: 'align', align: 'center' }, 'alignment comes from the image block')
+  const raster = ops[2]
   assert.equal(raster.kind, 'raster')
-  assert.equal(raster.width, RECEIPT_TEMPLATE.blocks[1].width, 'width comes from the image block')
+  assert.equal(raster.width, imageBlock.width, 'width comes from the image block')
   assert.equal(
     raster.bits.length,
     Math.ceil(raster.width / 8) * raster.height,
@@ -127,7 +137,7 @@ test('partial cut from the printer profile flips every cut op to partial', () =>
   const cuts = ops.filter((op) => op.kind === 'cut')
   assert.ok(cuts.length >= 1, 'receipt ends with a cut')
   assert.ok(cuts.every((op) => op.partial === true), 'every cut op is partial')
-  assert.ok(cuts.every((op) => op.feed === 5), 'cut feed still comes from the template')
+  assert.ok(cuts.every((op) => op.feed === 3), 'cut feed still comes from the template')
 })
 
 test('browser and main-process renders produce identical operations', () => {
@@ -150,7 +160,7 @@ test('preview HTML derives from the same ops as the printer', () => {
   const html = buildReceiptPreviewHtml({ ops, profile })
   assert.match(html, /^<!doctype html>/i, 'complete document')
   assert.ok(html.includes('Prepaid Mail'), 'product visible in preview')
-  assert.ok(html.includes('font-weight:bold'), 'bold styling carried into preview')
+  assert.ok(html.includes('Card Name: MasterCard'), 'payment details visible in preview')
   assert.ok(!html.includes('Prepaid Mail@'), 'marker never reaches preview')
   assert.ok(html.includes('data:image/png;base64,'), 'template logo carried into preview')
 })

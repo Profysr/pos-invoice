@@ -27,7 +27,17 @@ const receipt = {
   destinationCity: 'DANBURY',
   destinationState: 'CT',
   destinationZip: '06810',
-  currency: 'USD'
+  currency: 'USD',
+  cardName: 'MasterCard',
+  accountMasked: 'XXXXXXXXXXXX2786',
+  approval: '89905P',
+  transaction: '614',
+  aid: 'A0000000041010',
+  applicationLabel: 'MASTERCARD',
+  cardType: 'MASTERCARD',
+  ufn: '055445-0660',
+  receiptNumber: '840-59560144-1-8467728-2',
+  clerk: '09'
 }
 
 const company = { name: 'Example', defaultCurrency: 'USD' }
@@ -159,18 +169,18 @@ test('encodeReceipt generates ESC/POS bytes without a logo', async () => {
   assert.ok(latin.includes('5800 Corporate Dr'), 'sender address present')
   assert.ok(latin.includes('Prepaid Mail'), 'product present')
   assert.ok(latin.includes('$65.22'), 'total present')
-  assert.ok(latin.includes('Text your tracking number to 28777'), 'footer present')
+  assert.ok(latin.includes('Send tracking number to 28777'), 'footer present')
 })
 
-test('encodeReceipt bolds the service type via template style', async () => {
+test('encodeReceipt prints the payment and receipt details', async () => {
   const bytes = await encodeReceipt(makeReceiptData(receipt), printer)
-  const service = Buffer.from('Prepaid Mail')
-  const serviceIndex = bytes.indexOf(service)
-  assert.ok(serviceIndex >= 0, 'service type present')
-  // Bold is applied via the template's style: "b" on the name column
   const latin = bytes.toString('latin1')
-  assert.ok(latin.includes('\x1bE\x01'), 'bold is enabled (ESC E 1)')
-  assert.ok(latin.includes('\x1bE\x00'), 'bold is disabled (ESC E 0)')
+  assert.ok(latin.includes('Card Name: MasterCard'), 'card name present')
+  assert.ok(latin.includes('Account #: XXXXXXXXXXXX2786'), 'masked account present')
+  assert.ok(latin.includes('AID: A0000000041010'), 'aid present')
+  assert.ok(latin.includes('UFN: 055445-0660'), 'ufn present')
+  assert.ok(latin.includes('Receipt #: 840-59560144-1-8467728-2'), 'receipt number present')
+  assert.ok(latin.includes('Clerk: 09'), 'clerk present')
   assert.ok(!latin.includes('Prepaid Mail@'), 'no @ marker in output')
 })
 

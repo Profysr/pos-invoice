@@ -1,6 +1,6 @@
 import { ok, strictEqual, deepStrictEqual } from 'node:assert/strict'
 import test from 'node:test'
-import { runBatchPrint } from '../src/renderer/src/pages/bulk/runBatch.js'
+import { runBatchPrint, buildInvoicePayload } from '../src/renderer/src/pages/bulk/runBatch.js'
 
 const ENTRY = {
   invoiceNumber: 'INV-1',
@@ -54,6 +54,52 @@ function makeApi({
   }
   return { api, calls }
 }
+
+test('buildInvoicePayload: carries the payment and receipt details of the row', () => {
+  const { invoice } = buildInvoicePayload({
+    entry: {
+      ...ENTRY,
+      cardName: 'MasterCard',
+      accountMasked: 'XXXXXXXXXXXX2786',
+      approval: '89905P',
+      transaction: '614',
+      aid: 'A0000000041010',
+      applicationLabel: 'MASTERCARD',
+      cardType: 'MASTERCARD',
+      ufn: '055445-0660',
+      receiptNumber: '840-59560144-1-8467728-2',
+      clerk: '09'
+    },
+    index: 0,
+    invoiceId: 'inv-1'
+  })
+
+  strictEqual(invoice.cardName, 'MasterCard')
+  strictEqual(invoice.accountMasked, 'XXXXXXXXXXXX2786')
+  strictEqual(invoice.approval, '89905P')
+  strictEqual(invoice.transaction, '614')
+  strictEqual(invoice.aid, 'A0000000041010')
+  strictEqual(invoice.applicationLabel, 'MASTERCARD')
+  strictEqual(invoice.cardType, 'MASTERCARD')
+  strictEqual(invoice.ufn, '055445-0660')
+  strictEqual(invoice.receiptNumber, '840-59560144-1-8467728-2')
+  strictEqual(invoice.clerk, '09')
+})
+
+test('buildInvoicePayload: rows without the optional columns default to empty strings', () => {
+  const { invoice } = buildInvoicePayload({ entry: ENTRY, index: 0, invoiceId: 'inv-1' })
+
+  strictEqual(invoice.cardName, '')
+  strictEqual(invoice.accountMasked, '')
+  strictEqual(invoice.approval, '')
+  strictEqual(invoice.transaction, '')
+  strictEqual(invoice.aid, '')
+  strictEqual(invoice.applicationLabel, '')
+  strictEqual(invoice.cardType, '')
+  strictEqual(invoice.ufn, '')
+  strictEqual(invoice.receiptNumber, '')
+  strictEqual(invoice.clerk, '')
+})
 
 test('runBatchPrint: prints each entry once, creates batch once, finalizes once', async () => {
   const { api, calls } = makeApi({
