@@ -14,7 +14,9 @@ import {
 import { PRINT_CONFIG } from '../../../shared/paper.js'
 
 function createId() {
-  return globalThis.crypto?.randomUUID?.() ?? `row-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return (
+    globalThis.crypto?.randomUUID?.() ?? `row-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  )
 }
 
 function localDateParts(date = new Date()) {
@@ -48,7 +50,17 @@ function createInitialValues(bootstrap) {
     destState: '',
     destZip: '',
     weightLb: '',
-    weightOz: ''
+    weightOz: '',
+    cardName: '',
+    accountMasked: '',
+    approval: '',
+    transaction: '',
+    aid: '',
+    applicationLabel: '',
+    cardType: '',
+    ufn: '',
+    receiptNumber: '',
+    clerk: ''
   }
 }
 
@@ -64,7 +76,12 @@ function requiredValue(label) {
   return (value) => (String(value ?? '').trim() ? null : `${label} is required`)
 }
 
-export function NewInvoiceEditor({ bootstrap, editInvoice = null, onPrint, buttonLabel = 'Print' }) {
+export function NewInvoiceEditor({
+  bootstrap,
+  editInvoice = null,
+  onPrint,
+  buttonLabel = 'Print'
+}) {
   const initialValues = editInvoice
     ? { ...createInitialValues(bootstrap), ...storedShippingReceiptToDraft(editInvoice) }
     : createInitialValues(bootstrap)
@@ -172,7 +189,7 @@ export function NewInvoiceEditor({ bootstrap, editInvoice = null, onPrint, butto
       <Flex
         component="section"
         className="app-content-panel"
-        p="md"
+        p="sm"
         mih={0}
         style={{ flex: '0 0 57%', minWidth: 0, alignSelf: 'stretch' }}
       >
@@ -191,10 +208,7 @@ export function NewInvoiceEditor({ bootstrap, editInvoice = null, onPrint, butto
         style={{ flex: '1 1 auto', minWidth: 0, alignSelf: 'stretch' }}
       >
         <ScrollArea style={{ width: '100%' }} offsetScrollbars="y">
-          <ReceiptPreview
-            receiptData={receiptData}
-            printer={bootstrap?.printer || PRINT_CONFIG}
-          />
+          <ReceiptPreview receiptData={receiptData} printer={bootstrap?.printer || PRINT_CONFIG} />
         </ScrollArea>
       </Flex>
     </Flex>

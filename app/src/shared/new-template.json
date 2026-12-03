@@ -76,7 +76,7 @@
     },
     {
       "type": "qr",
-      "value": "https://tools.usps.com/go/TrackConfirmAction?tLabels={{shipping.trackingNumber}}",
+      "value": "https://tools.usps.com/go/TrackConfirmAction?tLabels={{shipping.trackingNumberRaw}}",
       "align": "center",
       "size": 4
     },
@@ -163,7 +163,7 @@
       "rows": "items",
       "columns": [
         {
-          "value": "{{name}}",
+          "value": "{{name}}\u00ae",
           "width": 0.5
         },
         {
@@ -313,7 +313,7 @@
     },
     {
       "type": "text",
-      "value": "    AID: {{payment.aid}}",
+      "value": "    AID: {{payment.aid}}    Contactless",
       "align": "left"
     },
     {

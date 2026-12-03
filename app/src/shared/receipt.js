@@ -9,7 +9,7 @@ import { paperPreset } from './paper.js'
 export { formatReceiptDate, formatReceiptTime, groupTrackingNumber }
 
 /**
- * The receipt template lives in receipt-template.json next to this module
+ * The receipt template lives in new-template.json next to this module
  * (app/src/shared), so it can be edited visually at
  * https://arka162.github.io/retail-print-kit/designer/ and re-imported
  * without touching source code. All receipt layout — block order, alignment,
@@ -18,7 +18,7 @@ export { formatReceiptDate, formatReceiptTime, groupTrackingNumber }
  * placeholders and turns the rendered operations into the canonical document
  * shared by preview and printing.
  */
-import RECEIPT_TEMPLATE from './receipt-template.json' with { type: 'json' }
+import RECEIPT_TEMPLATE from './new-template.json' with { type: 'json' }
 export { RECEIPT_TEMPLATE }
 
 /**

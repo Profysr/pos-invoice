@@ -161,7 +161,7 @@ body {
 /* Invoice form sections: one tinted, bordered block per section with a
    ruled heading. Inputs stay inline inside the block, never one card each. */
 .form-section {
-  background: var(--mantine-color-gray-0);
+  background: var(--mantine-color-gray-1);
   border: 1px solid var(--mantine-color-gray-2);
   border-radius: var(--mantine-radius-sm);
   padding: 12px 14px 14px;

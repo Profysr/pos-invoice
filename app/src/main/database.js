@@ -249,6 +249,23 @@ const migrations = [
       -- Receipt font selection (Font A / Font B), persisted per printer profile.
       ALTER TABLE printer_profiles ADD COLUMN font TEXT NOT NULL DEFAULT 'a' CHECK (font IN ('a', 'b'));
     `
+  },
+  {
+    version: 8,
+    sql: `
+      -- Payment and receipt details printed by the receipt template.
+      -- All optional: receipts stored before this migration keep empty values.
+      ALTER TABLE invoices ADD COLUMN card_name TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN account_masked TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN approval TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN transaction_number TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN aid TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN application_label TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN card_type TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN ufn TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN receipt_number TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN clerk TEXT NOT NULL DEFAULT '';
+    `
   }
 ]
 
@@ -452,6 +469,16 @@ function mapInvoice(row, items = []) {
     packageWeight: row.package_weight,
     expectedDeliveryDate: row.expected_delivery_date,
     trackingNumber: row.tracking_number,
+    cardName: row.card_name || '',
+    accountMasked: row.account_masked || '',
+    approval: row.approval || '',
+    transaction: row.transaction_number || '',
+    aid: row.aid || '',
+    applicationLabel: row.application_label || '',
+    cardType: row.card_type || '',
+    ufn: row.ufn || '',
+    receiptNumber: row.receipt_number || '',
+    clerk: row.clerk || '',
     senderName: row.sender_name,
     senderStreet: row.sender_street,
     senderCity: row.sender_city,
@@ -716,9 +743,13 @@ export function createDatabaseStore(databasePath) {
                 customer_email, customer_address, currency, subtotal, insurance, total,
                 shipping_service, destination_city, destination_state, destination_zip,
                 package_weight, expected_delivery_date, tracking_number,
+                card_name, account_masked, approval, transaction_number, aid,
+                application_label, card_type, ufn, receipt_number, clerk,
                 sender_name, sender_street, sender_city, sender_state, sender_zip, sender_contact,
                 insurance_label, notes, print_status, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?,
+                     ?, ?, ?, ?, ?,
+                     ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
@@ -743,6 +774,16 @@ export function createDatabaseStore(databasePath) {
                package_weight = excluded.package_weight,
                expected_delivery_date = excluded.expected_delivery_date,
                tracking_number = excluded.tracking_number,
+               card_name = excluded.card_name,
+               account_masked = excluded.account_masked,
+               approval = excluded.approval,
+               transaction_number = excluded.transaction_number,
+               aid = excluded.aid,
+               application_label = excluded.application_label,
+               card_type = excluded.card_type,
+               ufn = excluded.ufn,
+               receipt_number = excluded.receipt_number,
+               clerk = excluded.clerk,
                sender_name = excluded.sender_name,
                sender_street = excluded.sender_street,
                sender_city = excluded.sender_city,
@@ -776,6 +817,16 @@ export function createDatabaseStore(databasePath) {
               ? optionalText(input.expectedDeliveryDate, 'Expected delivery date')
               : null,
             optionalText(input?.trackingNumber, 'Tracking number'),
+            optionalText(input?.cardName, 'Card name'),
+            optionalText(input?.accountMasked, 'Masked account number'),
+            optionalText(input?.approval, 'Approval code'),
+            optionalText(input?.transaction, 'Transaction number'),
+            optionalText(input?.aid, 'AID'),
+            optionalText(input?.applicationLabel, 'Application label'),
+            optionalText(input?.cardType, 'Card type'),
+            optionalText(input?.ufn, 'UFN'),
+            optionalText(input?.receiptNumber, 'Receipt number'),
+            optionalText(input?.clerk, 'Clerk'),
             optionalText(input?.senderName, 'Sender name'),
             optionalText(input?.senderStreet, 'Sender street'),
             optionalText(input?.senderCity, 'Sender city'),

@@ -1,5 +1,6 @@
 import {
   Button,
+  Divider,
   Fieldset,
   Flex,
   Group,
@@ -14,12 +15,6 @@ import { IconPrinter } from '@tabler/icons-react'
 import { SHIPPING_SERVICES } from '../../../shared/shipping-services.js'
 import { US_STATE_OPTIONS } from '../../../shared/us-states.js'
 import { sanitizeMoneyInput } from '../../../shared/invoice.js'
-
-function digitsOnly(value, maxLength) {
-  return String(value ?? '')
-    .replace(/\D/g, '')
-    .slice(0, maxLength)
-}
 
 function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, buttonLabel = 'Print' }) {
   return (
@@ -98,55 +93,58 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                   {...form.getInputProps('senderZip')}
                 />
               </Flex>
-              <Fieldset legend="Shipping contact (optional)" variant="default">
-                <Group gap="xs" wrap="wrap">
-                  <TextInput
-                    label="Area code"
-                    placeholder="800"
-                    inputMode="numeric"
-                    maxLength={3}
-                    style={{ flex: '1 1 100px' }}
-                    key={form.key('senderContactArea')}
-                    {...form.getInputProps('senderContactArea')}
-                    onChange={(event) =>
-                      form.setFieldValue(
-                        'senderContactArea',
-                        digitsOnly(event.currentTarget.value, 3)
-                      )
-                    }
-                  />
-                  <TextInput
-                    label="Prefix"
-                    placeholder="275"
-                    inputMode="numeric"
-                    maxLength={3}
-                    style={{ flex: '1 1 100px' }}
-                    key={form.key('senderContactPrefix')}
-                    {...form.getInputProps('senderContactPrefix')}
-                    onChange={(event) =>
-                      form.setFieldValue(
-                        'senderContactPrefix',
-                        digitsOnly(event.currentTarget.value, 3)
-                      )
-                    }
-                  />
-                  <TextInput
-                    label="Line number"
-                    placeholder="8777"
-                    inputMode="numeric"
-                    maxLength={4}
-                    style={{ flex: '1 1 120px' }}
-                    key={form.key('senderContactLine')}
-                    {...form.getInputProps('senderContactLine')}
-                    onChange={(event) =>
-                      form.setFieldValue(
-                        'senderContactLine',
-                        digitsOnly(event.currentTarget.value, 4)
-                      )
-                    }
-                  />
-                </Group>
-              </Fieldset>
+              {/* The sender phone is no longer printed: the receipt shows a hardcoded
+                  www.usps.com in its place. Uncomment to restore the field.
+                <Fieldset legend="Shipping contact (optional)" variant="default">
+                  <Group gap="xs" wrap="wrap">
+                    <TextInput
+                      label="Area code"
+                      placeholder="800"
+                      inputMode="numeric"
+                      maxLength={3}
+                      style={{ flex: '1 1 100px' }}
+                      key={form.key('senderContactArea')}
+                      {...form.getInputProps('senderContactArea')}
+                      onChange={(event) =>
+                        form.setFieldValue(
+                          'senderContactArea',
+                          digitsOnly(event.currentTarget.value, 3)
+                        )
+                      }
+                    />
+                    <TextInput
+                      label="Prefix"
+                      placeholder="275"
+                      inputMode="numeric"
+                      maxLength={3}
+                      style={{ flex: '1 1 100px' }}
+                      key={form.key('senderContactPrefix')}
+                      {...form.getInputProps('senderContactPrefix')}
+                      onChange={(event) =>
+                        form.setFieldValue(
+                          'senderContactPrefix',
+                          digitsOnly(event.currentTarget.value, 3)
+                        )
+                      }
+                    />
+                    <TextInput
+                      label="Line number"
+                      placeholder="8777"
+                      inputMode="numeric"
+                      maxLength={4}
+                      style={{ flex: '1 1 120px' }}
+                      key={form.key('senderContactLine')}
+                      {...form.getInputProps('senderContactLine')}
+                      onChange={(event) =>
+                        form.setFieldValue(
+                          'senderContactLine',
+                          digitsOnly(event.currentTarget.value, 4)
+                        )
+                      }
+                    />
+                  </Group>
+                </Fieldset>
+              */}
             </Stack>
           </section>
 
@@ -265,6 +263,98 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 {...form.getInputProps('expectedDeliveryDate')}
               />
             </Stack>
+          </section>
+
+          <Divider />
+
+          <section>
+            <Title order={4}>Payment</Title>
+            <Stack gap="xs" mt={6}>
+              <Flex gap="xs" wrap="wrap">
+                <TextInput
+                  label="Card name"
+                  placeholder="MasterCard"
+                  style={{ flex: '1 1 180px' }}
+                  key={form.key('cardName')}
+                  {...form.getInputProps('cardName')}
+                />
+                <TextInput
+                  label="Account # (masked)"
+                  placeholder="XXXXXXXXXXXX2786"
+                  style={{ flex: '2 1 240px' }}
+                  key={form.key('accountMasked')}
+                  {...form.getInputProps('accountMasked')}
+                />
+              </Flex>
+              <Flex gap="xs" wrap="wrap">
+                <TextInput
+                  label="Approval #"
+                  placeholder="89905P"
+                  style={{ flex: '1 1 140px' }}
+                  key={form.key('approval')}
+                  {...form.getInputProps('approval')}
+                />
+                <TextInput
+                  label="Transaction #"
+                  placeholder="614"
+                  style={{ flex: '1 1 120px' }}
+                  key={form.key('transaction')}
+                  {...form.getInputProps('transaction')}
+                />
+                <TextInput
+                  label="AID"
+                  placeholder="A0000000041010"
+                  style={{ flex: '2 1 220px' }}
+                  key={form.key('aid')}
+                  {...form.getInputProps('aid')}
+                />
+              </Flex>
+              <Flex gap="xs" wrap="wrap">
+                <TextInput
+                  label="Application label"
+                  placeholder="MASTERCARD"
+                  style={{ flex: '1 1 180px' }}
+                  key={form.key('applicationLabel')}
+                  {...form.getInputProps('applicationLabel')}
+                />
+                <TextInput
+                  label="Card type"
+                  placeholder="MASTERCARD"
+                  style={{ flex: '1 1 180px' }}
+                  key={form.key('cardType')}
+                  {...form.getInputProps('cardType')}
+                />
+              </Flex>
+            </Stack>
+          </section>
+
+          <Divider />
+
+          <section>
+            <Title order={4}>Receipt details</Title>
+            <Flex gap="xs" wrap="wrap" mt={6}>
+              <TextInput
+                label="UFN"
+                placeholder="055445-0660"
+                style={{ flex: '1 1 160px' }}
+                key={form.key('ufn')}
+                {...form.getInputProps('ufn')}
+              />
+              <TextInput
+                label="Receipt #"
+                placeholder="840-59560144-1-8467728-2"
+                style={{ flex: '2 1 240px' }}
+                key={form.key('receiptNumber')}
+                {...form.getInputProps('receiptNumber')}
+              />
+              <TextInput
+                label="Clerk"
+                placeholder="09"
+                style={{ flex: '1 1 100px' }}
+                key={form.key('clerk')}
+                {...form.getInputProps('clerk')}
+              />
+            </Flex>
           </section>
         </Stack>
       </ScrollArea>
