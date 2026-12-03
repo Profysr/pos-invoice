@@ -68,11 +68,7 @@ export function buildReceiptDocument({ receiptData, printer }) {
   // ESC @ initialization at the start.
   ops.unshift({ kind: 'init' })
 
-  // Horizontal print area: center the usable width with equal margins on both
-  // sides so narrower fonts (Font B: 9 dots/char) don't look crammed to the left.
-  // Values are in dots (8 dots/mm at 203 dpi on TM-T88VI). Inserted after the
-  // logo raster op so the logo stays centered on full paper width; only text
-  // blocks receive the margins.
+  // Horizontal print area: center the usable width with equal margins on both sides so narrower fonts (Font B: 9 dots/char) don't look crammed to the left. Values are in dots (8 dots/mm at 203 dpi on TM-T88VI). Inserted after the logo raster op so the logo stays centered on full paper width; only text blocks receive the margins.
   const marginDots = 20
   const logoIndex = ops.findIndex((op) => op.kind === 'raster')
   ops.splice(logoIndex >= 0 ? logoIndex + 1 : 1, 0, {

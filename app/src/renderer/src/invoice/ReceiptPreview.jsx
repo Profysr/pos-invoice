@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { buildReceiptDocument, buildReceiptPreviewHtml } from '../../../shared/receipt.js'
 import { PRINT_CONFIG } from '../../../shared/paper.js'
 
@@ -23,8 +24,9 @@ function ReceiptPreview({
   printer = {},
   error = ''
 }) {
+  // Measured content height in px; 0 until the frame's first load.
+  const [frameHeight, setFrameHeight] = useState(0)
   const paperWidthMm = Number(printer?.paperWidthMm) || PRINT_CONFIG.paperWidthMm
-  const characterWidth = Number(printer?.characterWidth) || PRINT_CONFIG.characterWidth
 
   let previewHtml = ''
   let maxCols = PRINT_CONFIG.characterWidth
@@ -51,9 +53,7 @@ function ReceiptPreview({
   }
 
   const paperPx = Math.round(maxCols * CELL_PX)
-  // The .paper block in opsToHtml adds padding: 12px top/bottom, cell px left/right.
-  const iframeWidthPx = paperPx + CELL_PX * 2
-  // Thermal receipts are tall and narrow (~1:2.5 width:height). Give the iframe enough height for a full receipt without vertical squishing; the outer container scrolls if the receipt exceeds this.
+  // First-paint placeholder: onLoad replaces it with the measured receipt height, so the frame never pops in at the default 150px.
   const iframeHeightPx = Math.max(500, Math.round(paperPx * 2.5))
 
   return (
@@ -62,15 +62,20 @@ function ReceiptPreview({
         className="receipt-preview-frame"
         title="Receipt preview"
         srcDoc={previewHtml}
-        width={iframeWidthPx}
-        height={iframeHeightPx}
         sandbox="allow-same-origin"
+        onLoad={(event) => {
+          const height = event.currentTarget.contentDocument?.documentElement?.scrollHeight
+          if (height) setFrameHeight(height)
+        }}
         style={{
           display: 'block',
           border: 'none',
-          background: '#f5f5f5',
-          boxShadow: '0 1px 4px rgba(240, 240, 240, 0.2)',
-          width: `100%`
+          width: '100%',
+          height: frameHeight || iframeHeightPx,
+          // Match the inner canvas so the frame never flashes white on reload.
+          background: '#777',
+          // Display-only: wheel events fall through to the outer container, which stays the preview's single scrollbar.
+          pointerEvents: 'none'
         }}
       />
     </div>
