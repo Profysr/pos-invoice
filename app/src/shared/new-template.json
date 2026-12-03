@@ -499,7 +499,7 @@
       "type": "qr",
       "value": "https://uspsci.esaas.inmoment.com/cgi-bin/qwebcorporate.dll?idx=68AXQ8&POSMedia=3&sc=840-5956-0144-001-00084-67728-02&zip5=95660",
       "align": "center",
-      "size": 4
+      "size": 3
     },
     {
       "type": "newline",

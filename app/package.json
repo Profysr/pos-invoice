@@ -61,7 +61,7 @@
     "exceljs": "^4.4.0",
     "iconv-lite": "^0.7.3",
     "papaparse": "^5.7.1",
-    "retail-print-kit": "file:./packages/retail-print-kit-0.4.2.tgz",
+    "retail-print-kit": "file:./packages/retail-print-kit-0.4.3.tgz",
     "usb": "2.19.2"
   },
   "devDependencies": {
