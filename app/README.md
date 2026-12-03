@@ -263,7 +263,7 @@ USB support should not be advertised until USB hardware printing passes.
    - Attach `release/latest.yml` (the update feed the app reads).
    - Set as the latest release and publish.
 
-Users on the previous version will then see **Check for updates** in Settings → Updates and can download and install the new version.
+Users on the previous version will then see **Check for updates** at the bottom of the sidebar and can download and install the new version. Nothing downloads or installs on its own: the user clicks Check for updates, then Download update, then Restart & install.
 
 ## Optional: automate with GitHub Actions
 
