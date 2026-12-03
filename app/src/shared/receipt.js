@@ -1,12 +1,13 @@
 import { render, opsToHtml, profiles } from 'retail-print-kit/browser'
 import {
   formatReceiptDate,
+  formatReceiptDateOnly,
   formatReceiptTime,
   groupTrackingNumber
 } from './invoice.js'
 import { paperPreset } from './paper.js'
 
-export { formatReceiptDate, formatReceiptTime, groupTrackingNumber }
+export { formatReceiptDate, formatReceiptDateOnly, formatReceiptTime, groupTrackingNumber }
 
 /**
  * The receipt template lives in new-template.json next to this module

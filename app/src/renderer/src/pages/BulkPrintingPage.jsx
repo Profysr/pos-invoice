@@ -160,7 +160,17 @@ export default function BulkPrintingPage() {
         destinationZip: editingEntry.destZip,
         packageWeight: editingEntry.weight || '',
         expectedDeliveryDate: editingEntry.expectedDeliveryDate || '',
-        currency: 'USD'
+        currency: 'USD',
+        cardName: editingEntry.cardName || '',
+        accountMasked: editingEntry.accountMasked || '',
+        approval: editingEntry.approval || '',
+        transaction: editingEntry.transaction || '',
+        aid: editingEntry.aid || '',
+        applicationLabel: editingEntry.applicationLabel || '',
+        cardType: editingEntry.cardType || '',
+        ufn: editingEntry.ufn || '',
+        receiptNumber: editingEntry.receiptNumber || '',
+        clerk: editingEntry.clerk || ''
       }
     : null
 

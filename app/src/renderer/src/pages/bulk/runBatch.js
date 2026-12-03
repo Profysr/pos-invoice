@@ -43,7 +43,17 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
       senderState: entry.senderState,
       senderZip: entry.senderZip,
       senderContact: entry.senderContact,
-      insuranceLabel: ''
+      insuranceLabel: '',
+      cardName: entry.cardName || '',
+      accountMasked: entry.accountMasked || '',
+      approval: entry.approval || '',
+      transaction: entry.transaction || '',
+      aid: entry.aid || '',
+      applicationLabel: entry.applicationLabel || '',
+      cardType: entry.cardType || '',
+      ufn: entry.ufn || '',
+      receiptNumber: entry.receiptNumber || '',
+      clerk: entry.clerk || ''
     },
     items: [
       {
