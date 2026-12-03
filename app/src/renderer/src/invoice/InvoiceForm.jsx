@@ -1,6 +1,5 @@
 import {
   Button,
-  Divider,
   Fieldset,
   Flex,
   Group,
@@ -47,10 +46,12 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
       </Group>
 
       <ScrollArea flex={1} mih={0} offsetScrollbars="y" scrollbarSize={8}>
-        <Stack gap="sm">
-          <section>
-            <Title order={4}>Sender Address</Title>
-            <Stack gap="xs" mt={6}>
+        <Stack gap="md">
+          <section className="form-section">
+            <Title order={4} className="form-section-title">
+              Sender Address
+            </Title>
+            <Stack gap="xs">
               <Flex gap="xs" wrap="wrap">
                 <TextInput
                   label="Sender name"
@@ -149,11 +150,11 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
             </Stack>
           </section>
 
-          <Divider />
-
-          <section>
-            <Title order={4}>Shipment</Title>
-            <Flex gap="xs" wrap="wrap" mt={6}>
+          <section className="form-section">
+            <Title order={4} className="form-section-title">
+              Shipment
+            </Title>
+            <Flex gap="xs" wrap="wrap">
               <Select
                 label="Service"
                 data={SHIPPING_SERVICES}
@@ -202,11 +203,11 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
             </Flex>
           </section>
 
-          <Divider />
-
-          <section>
-            <Title order={4}>Destination & Package</Title>
-            <Stack gap="xs" mt={6}>
+          <section className="form-section">
+            <Title order={4} className="form-section-title">
+              Destination & Package
+            </Title>
+            <Stack gap="xs">
               <Flex gap="xs" wrap="wrap">
                 <TextInput
                   label="Destination city"

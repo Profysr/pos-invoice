@@ -236,7 +236,7 @@ export default function BulkPrintingPage() {
           onDragOver={(e) => e.preventDefault()}
         >
           <Stack align="center" gap="sm">
-            <ThemeIcon size={48} radius="xl" variant="light" color="blue">
+            <ThemeIcon size={48} radius="xl" variant="light">
               <IconCloudUpload size={25} />
             </ThemeIcon>
 
