@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink } from '@mantine/core'
 import { IconFileInvoice, IconHistory, IconPrinter, IconSettings } from '@tabler/icons-react'
+import UpdatesControl from './UpdatesControl'
 
 const navItems = [
   { id: 'new-invoice', label: 'New Invoice', icon: IconFileInvoice },
@@ -48,6 +49,7 @@ function AppSidebar({ activeView, onNavigate, onOpenSettings, collapsed = true }
           )
         })}
       </nav>
+      <UpdatesControl collapsed={collapsed} />
     </aside>
   )
 }

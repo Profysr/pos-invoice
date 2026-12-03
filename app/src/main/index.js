@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { promises as fs, createWriteStream } from 'node:fs'
 import archiver from 'archiver'
+// electron-updater is CommonJS: the named `autoUpdater` export is not visible
+// to ESM named imports, so it has to come off the default.
 import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
@@ -18,20 +20,6 @@ let database
 let paths
 let mainWindow
 let pdfWindow = null
-
-let updateChecker = null
-
-// A packaged app has no NODE_ENV set, so the updater is gated on app.isPackaged.
-if (app.isPackaged) {
-  autoUpdater.autoDownload = false
-  autoUpdater.on('update-downloaded', () => {
-    autoUpdater.quitAndInstall()
-  })
-  updateChecker = {
-    check: () => autoUpdater.checkForUpdates(),
-    downloadInstall: () => autoUpdater.downloadUpdate()
-  }
-}
 
 function defaultCompany() {
   return {
@@ -165,6 +153,57 @@ async function savePdfToFile(pdfBuffer, defaultName) {
   return { ok: true, path: result.filePath }
 }
 
+// electron-updater lives entirely in main: the renderer only invokes actions
+// and listens for status pushes. autoDownload and autoInstallOnAppQuit are
+// both off, so the user decides when a build is pulled and installed — never
+// the app on its own.
+function registerUpdateHandlers() {
+  autoUpdater.autoDownload = false
+  autoUpdater.autoInstallOnAppQuit = false
+
+  const send = (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updates:install', payload)
+    }
+  }
+
+  autoUpdater.on('checking-for-update', () => send({ status: 'checking' }))
+  autoUpdater.on('update-available', (info) =>
+    send({ status: 'available', version: info.version })
+  )
+  autoUpdater.on('update-not-available', (info) =>
+    send({ status: 'none', version: info.version })
+  )
+  autoUpdater.on('download-progress', (progress) =>
+    send({ status: 'downloading', progress: progress.percent })
+  )
+  autoUpdater.on('update-downloaded', (info) =>
+    send({ status: 'downloaded', version: info.version })
+  )
+  // Failures are emitted before the invoke promise rejects, so the UI hears
+  // about them either way.
+  autoUpdater.on('error', (error) => send({ status: 'error', error: error.message }))
+
+  ipcMain.handle('updates:check', async () => {
+    // null means the updater never ran (dev build, no packaged update config).
+    const result = await autoUpdater.checkForUpdates()
+    return {
+      active: result != null,
+      version: result?.updateInfo?.version ?? app.getVersion()
+    }
+  })
+
+  ipcMain.handle('updates:download-and-install', async () => {
+    const paths = await autoUpdater.downloadUpdate()
+    return { downloaded: paths }
+  })
+
+  ipcMain.handle('updates:install-now', async () => {
+    autoUpdater.quitAndInstall()
+    return {}
+  })
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
@@ -172,54 +211,6 @@ function registerIpcHandlers() {
     platform: process.platform,
     databaseVersion: database.getVersion()
   }))
-
-  ipcMain.handle('updates:check', async () => {
-    const currentVersion = app.getVersion()
-    if (!updateChecker) {
-      return {
-        available: false,
-        currentVersion,
-        reason: 'Updates are only available in the installed version.'
-      }
-    }
-    try {
-      const result = await updateChecker.check()
-      // checkForUpdates() resolves to null when the app is not installed.
-      if (!result) {
-        return {
-          available: false,
-          currentVersion,
-          reason: 'Updates are only available in the installed version.'
-        }
-      }
-      const latestVersion = result.updateInfo?.version || null
-      if (!result.isUpdateAvailable) {
-        return { available: false, currentVersion, latestVersion }
-      }
-      return {
-        available: true,
-        currentVersion,
-        latestVersion,
-        version: latestVersion,
-        releaseNotes: result.updateInfo.releaseNotes,
-        files: result.updateInfo.files
-      }
-    } catch (error) {
-      return {
-        available: false,
-        currentVersion,
-        error: error instanceof Error ? error.message : String(error)
-      }
-    }
-  })
-
-  ipcMain.handle('updates:downloadInstall', async () => {
-    if (!updateChecker) {
-      throw new Error('Updates are only available in the installed version.')
-    }
-    // The update-downloaded listener above calls quitAndInstall() once the download finishes.
-    await updateChecker.downloadInstall()
-  })
 
   function companyRecord() {
     return database.getCompany() || defaultCompany()
@@ -460,6 +451,7 @@ app
     database.failInterruptedPrints()
     registerIpcHandlers()
     createWindow()
+    registerUpdateHandlers()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

@@ -23,6 +23,14 @@ contextBridge.exposeInMainWorld('invoiceApi', {
   downloadZip: (payload) => ipcRenderer.invoke('batch:download-zip', payload),
   reprintBatch: (batchId) => ipcRenderer.invoke('batch:reprint', batchId),
   retryFailedBatch: (batchId) => ipcRenderer.invoke('batch:retry-failed', batchId),
+  // Updates: main owns electron-updater, the renderer only invokes and listens.
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
-  downloadAndInstallUpdate: () => ipcRenderer.invoke('updates:downloadInstall')
+  downloadAndInstall: () => ipcRenderer.invoke('updates:download-and-install'),
+  installNow: () => ipcRenderer.invoke('updates:install-now'),
+  // Returns an unsubscribe function, matching the other listener-style APIs.
+  onUpdateStatus: (callback) => {
+    const handler = (_event, payload) => callback(payload)
+    ipcRenderer.on('updates:install', handler)
+    return () => ipcRenderer.removeListener('updates:install', handler)
+  }
 })

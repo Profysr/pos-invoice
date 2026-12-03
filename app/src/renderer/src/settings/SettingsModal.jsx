@@ -3,17 +3,13 @@ import { Modal } from '@mantine/core'
 
 import SettingsNavigation from './components/SettingsNavigation'
 import PrinterSettingsPanel from './components/PrinterSettingsPanel'
-import UpdatesSettingsPanel from './components/UpdatesSettingsPanel'
 
 import { usePrinterSettings } from './hooks/usePrinterSettings'
-import { useAppUpdates } from './hooks/useAppUpdates'
 
 function SettingsModal({ opened, onClose }) {
   const [activeTab, setActiveTab] = useState('printer')
 
   const printerSettings = usePrinterSettings(opened && activeTab === 'printer')
-
-  const appUpdates = useAppUpdates()
 
   const handleClose = () => {
     onClose()
@@ -33,32 +29,18 @@ function SettingsModal({ opened, onClose }) {
         <SettingsNavigation activeTab={activeTab} onChange={setActiveTab} />
 
         <div className="settings-section-area">
-          {activeTab === 'printer' ? (
-            <section
-              id="settings-panel-printer"
-              role="tabpanel"
-              aria-labelledby="settings-tab-printer"
-            >
-              <PrinterSettingsPanel
-                {...printerSettings}
-                onRetry={printerSettings.load}
-                onSave={printerSettings.save}
-                onTest={printerSettings.test}
-              />
-            </section>
-          ) : (
-            <section
-              id="settings-panel-updates"
-              role="tabpanel"
-              aria-labelledby="settings-tab-updates"
-            >
-              <UpdatesSettingsPanel
-                {...appUpdates}
-                onCheck={appUpdates.checkForUpdates}
-                onDownload={appUpdates.downloadAndInstall}
-              />
-            </section>
-          )}
+          <section
+            id="settings-panel-printer"
+            role="tabpanel"
+            aria-labelledby="settings-tab-printer"
+          >
+            <PrinterSettingsPanel
+              {...printerSettings}
+              onRetry={printerSettings.load}
+              onSave={printerSettings.save}
+              onTest={printerSettings.test}
+            />
+          </section>
         </div>
       </div>
     </Modal>
