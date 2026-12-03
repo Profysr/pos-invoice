@@ -14,7 +14,7 @@ import {
 import { IconPrinter } from '@tabler/icons-react'
 import { SHIPPING_SERVICES } from '../../../shared/shipping-services.js'
 import { US_STATE_OPTIONS } from '../../../shared/us-states.js'
-import { sanitizeMoneyInput } from '../../../shared/invoice.js'
+import { CARD_PAYMENT_TYPES, sanitizeMoneyInput, toUpperCardText } from '../../../shared/invoice.js'
 
 function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, buttonLabel = 'Print' }) {
   return (
@@ -87,6 +87,8 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <TextInput
                   label="ZIP code"
                   placeholder="77036"
+                  description="12345 or 12345-1234"
+                  inputMode="numeric"
                   required
                   style={{ flex: '1 1 120px' }}
                   key={form.key('senderZip')}
@@ -181,6 +183,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
               <TextInput
                 label="Tracking number"
                 placeholder="9201990367007536409945"
+                description="Letters and digits only"
                 required
                 style={{ flex: '2 1 220px' }}
                 key={form.key('trackingNumber')}
@@ -189,6 +192,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
               <TextInput
                 label="Price"
                 placeholder="65.22"
+                description="Up to two decimals"
                 inputMode="decimal"
                 required
                 style={{ flex: '1 1 110px' }}
@@ -228,19 +232,20 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <TextInput
                   label="ZIP code"
                   placeholder="06810"
+                  description="12345 or 12345-1234"
+                  inputMode="numeric"
                   required
                   style={{ flex: '1 1 120px' }}
                   key={form.key('destZip')}
                   {...form.getInputProps('destZip')}
                 />
               </Flex>
-              <Fieldset legend="Package weight" variant="default">
+              <Fieldset legend="Package weight (optional)" variant="default">
                 <Group gap="xs" wrap="wrap">
                   <TextInput
                     label="Weight (lb)"
                     placeholder="14"
                     inputMode="numeric"
-                    required
                     style={{ flex: '1 1 100px' }}
                     key={form.key('weightLb')}
                     {...form.getInputProps('weightLb')}
@@ -248,8 +253,8 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                   <TextInput
                     label="Weight (oz)"
                     placeholder="6"
+                    description="0 to 15"
                     inputMode="decimal"
-                    required
                     style={{ flex: '1 1 110px' }}
                     key={form.key('weightOz')}
                     {...form.getInputProps('weightOz')}
@@ -271,6 +276,16 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
             <Title order={4}>Payment</Title>
             <Stack gap="xs" mt={6}>
               <Flex gap="xs" wrap="wrap">
+                <Select
+                  label="Payment type"
+                  description={'Printed as "<type> Card Remit"'}
+                  data={CARD_PAYMENT_TYPES}
+                  allowDeselect={false}
+                  required
+                  style={{ flex: '1 1 160px' }}
+                  key={form.key('paymentMethod')}
+                  {...form.getInputProps('paymentMethod')}
+                />
                 <TextInput
                   label="Card name"
                   placeholder="MasterCard"
@@ -279,7 +294,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                   {...form.getInputProps('cardName')}
                 />
                 <TextInput
-                  label="Account # (masked)"
+                  label="Account #"
                   placeholder="XXXXXXXXXXXX2786"
                   style={{ flex: '2 1 240px' }}
                   key={form.key('accountMasked')}
@@ -313,16 +328,27 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <TextInput
                   label="Application label"
                   placeholder="MASTERCARD"
+                  description="Stored in uppercase"
                   style={{ flex: '1 1 180px' }}
                   key={form.key('applicationLabel')}
                   {...form.getInputProps('applicationLabel')}
+                  onChange={(event) =>
+                    form.setFieldValue(
+                      'applicationLabel',
+                      toUpperCardText(event.currentTarget.value)
+                    )
+                  }
                 />
                 <TextInput
                   label="Card type"
                   placeholder="MASTERCARD"
+                  description="Stored in uppercase"
                   style={{ flex: '1 1 180px' }}
                   key={form.key('cardType')}
                   {...form.getInputProps('cardType')}
+                  onChange={(event) =>
+                    form.setFieldValue('cardType', toUpperCardText(event.currentTarget.value))
+                  }
                 />
               </Flex>
             </Stack>

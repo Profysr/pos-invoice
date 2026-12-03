@@ -6,11 +6,12 @@ import { IconAlertCircle } from '@tabler/icons-react'
 import InvoiceForm from '../invoice/InvoiceForm.jsx'
 import ReceiptPreview from '../invoice/ReceiptPreview.jsx'
 import {
+  DEFAULT_CARD_PAYMENT_TYPE,
   makeReceiptData,
   normalizeShippingReceiptDraft,
-  parseMoneyToMinorUnits,
   storedShippingReceiptToDraft
 } from '../../../shared/invoice.js'
+import { RECEIPT_FIELD_LABELS, RECEIPT_VALIDATORS } from '../../../shared/invoice-validation.js'
 import { PRINT_CONFIG } from '../../../shared/paper.js'
 
 function createId() {
@@ -58,6 +59,7 @@ function createInitialValues(bootstrap) {
     aid: '',
     applicationLabel: '',
     cardType: '',
+    paymentMethod: DEFAULT_CARD_PAYMENT_TYPE,
     ufn: '',
     receiptNumber: '',
     clerk: ''
@@ -72,8 +74,11 @@ function createInitialValues(bootstrap) {
 //   }
 // }
 
-function requiredValue(label) {
-  return (value) => (String(value ?? '').trim() ? null : `${label} is required`)
+// Scroll to the first field that failed validation and focus it.
+function focusFirstInvalidField() {
+  const field = document.querySelector('input[aria-invalid="true"], textarea[aria-invalid="true"]')
+  field?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  field?.focus()
 }
 
 export function NewInvoiceEditor({
@@ -89,36 +94,19 @@ export function NewInvoiceEditor({
   const form = useForm({
     mode: 'controlled',
     initialValues,
-    validate: {
-      date: requiredValue('Date'),
-      time: requiredValue('Time'),
-      trackingNumber: (value) => {
-        const text = value.trim()
-        if (!text) return 'Tracking number is required'
-        if (!/^[A-Za-z0-9]+$/.test(text)) {
-          return 'Tracking number may only contain letters and digits'
-        }
-        return null
-      },
-      price: (value) => {
-        if (value.trim().length === 0) return 'Price is required'
-        try {
-          parseMoneyToMinorUnits(value, 'Price')
-          return null
-        } catch (error) {
-          return error instanceof Error ? error.message : 'Price is invalid'
-        }
-      },
-      service: requiredValue('Service'),
-      senderName: requiredValue('Sender name'),
-      senderStreet: requiredValue('Sender street'),
-      senderCity: requiredValue('Sender city'),
-      senderState: requiredValue('Sender state'),
-      senderZip: requiredValue('Sender ZIP'),
-      destCity: requiredValue('Destination city'),
-      destState: requiredValue('Destination state'),
-      destZip: requiredValue('Destination ZIP')
-    }
+    // The same rules the bulk sheet importer uses (src/shared/invoice-validation.js).
+    validate: RECEIPT_VALIDATORS,
+    // Errors appear when a field is left and on Print; a field that already
+    // shows an error is re-checked on every keystroke so it clears as soon as
+    // the value is fixed.
+    validateInputOnBlur: true,
+    enhanceGetInputProps: ({ inputProps, field, form: currentForm }) => ({
+      ...inputProps,
+      onChange: (value) => {
+        inputProps.onChange(value)
+        if (currentForm.errors[field]) currentForm.validateField(field)
+      }
+    })
   })
 
   const [invoiceId, setInvoiceId] = useState(() => editInvoice?.id ?? createId())
@@ -129,11 +117,18 @@ export function NewInvoiceEditor({
   const handlePrint = useCallback(async () => {
     const validation = form.validate()
     if (validation.hasErrors) {
+      const fields = Object.keys(validation.errors)
+      const labels = fields.map((field) => RECEIPT_FIELD_LABELS[field] ?? field)
+      const summary = labels.slice(0, 4).join(', ')
       notifications.show({
         color: 'red',
         title: 'Check the receipt',
-        message: 'Complete the required fields before printing.'
+        message:
+          labels.length > 4
+            ? `${summary} and ${labels.length - 4} more field(s) need attention.`
+            : `Fix: ${summary}.`
       })
+      requestAnimationFrame(focusFirstInvalidField)
       return
     }
 

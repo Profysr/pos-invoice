@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 8)
+  assert.equal(store.getVersion(), 9)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -171,6 +171,7 @@ test('round-trips the payment and receipt details printed by the template', (t) 
     aid: 'A0000000041010',
     applicationLabel: 'MASTERCARD',
     cardType: 'MASTERCARD',
+    paymentMethod: 'Debit',
     ufn: '055445-0660',
     receiptNumber: '840-59560144-1-8467728-2',
     clerk: '09'
@@ -187,6 +188,7 @@ test('round-trips the payment and receipt details printed by the template', (t) 
   assert.equal(saved.aid, 'A0000000041010')
   assert.equal(saved.applicationLabel, 'MASTERCARD')
   assert.equal(saved.cardType, 'MASTERCARD')
+  assert.equal(saved.paymentMethod, 'Debit')
   assert.equal(saved.ufn, '055445-0660')
   assert.equal(saved.receiptNumber, '840-59560144-1-8467728-2')
   assert.equal(saved.clerk, '09')
@@ -197,6 +199,31 @@ test('round-trips the payment and receipt details printed by the template', (t) 
   assert.equal(cleared.clerk, '')
   assert.equal(cleared.receiptNumber, '840-59560144-1-8467728-2')
   assert.equal(cleared.aid, 'A0000000041010')
+})
+
+test('the payment type defaults to Credit and rejects anything else', (t) => {
+  const { store } = createTestStore(t)
+  const invoice = {
+    id: 'invoice-payment-type',
+    invoiceNumber: 'INV-PAY-002',
+    invoiceDate: '2026-12-02',
+    invoiceTime: '16:38',
+    currency: 'USD',
+    trackingNumber: '9505515815016336289701'
+  }
+  const items = [
+    { id: 'item-payment-type', description: 'Priority Mail', quantityMilli: 1000, unitPrice: 1200 }
+  ]
+
+  assert.equal(store.saveInvoice(invoice, items).paymentMethod, 'Credit')
+  assert.equal(
+    store.saveInvoice({ ...invoice, paymentMethod: 'debit' }, items).paymentMethod,
+    'Debit'
+  )
+  assert.throws(
+    () => store.saveInvoice({ ...invoice, paymentMethod: 'Cash' }, items),
+    /Payment type must be one of/
+  )
 })
 
 test('paginates and searches saved invoices', (t) => {

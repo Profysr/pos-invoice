@@ -1,36 +1,21 @@
 // Validation for bulk imports (CSV and XLSX share this code path).
 //
 // A row is normalized first (defaults, state names, weight split), then
-// checked. Normalized rows use the invoice form's field names, so they map
-// 1:1 onto the database columns.
+// checked with the same rules the invoice form uses
+// (src/shared/invoice-validation.js). Normalized rows use the invoice form's
+// field names, so they map 1:1 onto the database columns.
 import { BULK_TEMPLATE_HEADERS, REQUIRED_FIELDS } from '../../../../shared/bulk-template.js'
-import { US_STATE_CODES, normalizeStateCode } from '../../../../shared/us-states.js'
+import { normalizeStateCode } from '../../../../shared/us-states.js'
+import {
+  DEFAULT_CARD_PAYMENT_TYPE,
+  normalizePaymentMethod,
+  toUpperCardText
+} from '../../../../shared/invoice.js'
+import { RECEIPT_VALIDATORS } from '../../../../shared/invoice-validation.js'
 
 export { REQUIRED_FIELDS }
 
-const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/
-const TRACKING_PATTERN = /^[A-Za-z0-9]+$/
-const ZIP_PATTERN = /^\d{5}(-\d{4})?$/
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
-const TIME_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/
-
 const MAX_ROWS_PER_BATCH = 100
-
-function requiredValue(value) {
-  return String(value ?? '').trim().length > 0
-}
-
-function isValidPrice(value) {
-  const text = String(value ?? '').trim()
-  if (!text) return false
-  return PRICE_PATTERN.test(text)
-}
-
-function isValidTracking(value) {
-  const text = String(value ?? '').trim()
-  if (!text) return false
-  return TRACKING_PATTERN.test(text)
-}
 
 function pad(part) {
   return String(part).padStart(2, '0')
@@ -90,6 +75,12 @@ export function normalizeEntry(raw) {
   if (entry.senderState) entry.senderState = normalizeStateCode(entry.senderState)
   if (entry.destState) entry.destState = normalizeStateCode(entry.destState)
 
+  // Card brand labels are printed in uppercase.
+  entry.applicationLabel = toUpperCardText(entry.applicationLabel)
+  entry.cardType = toUpperCardText(entry.cardType)
+  entry.paymentMethod =
+    normalizePaymentMethod(entry.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE
+
   // The weight column holds both units ("14 lb 6 oz"); the form edits them
   // separately, so both are kept on the entry.
   const weight = parseWeight(entry.weight)
@@ -130,42 +121,11 @@ export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH 
     const row = normalizeEntry(rawRow)
     const errors = []
 
-    REQUIRED_FIELDS.forEach((field) => {
-      if (!requiredValue(row[field])) {
-        errors.push(`${field} is required`)
-      }
-    })
-
-    if (!isValidPrice(row.price)) {
-      errors.push('Price must be a non-negative amount with up to two decimals')
-    }
-
-    if (!isValidTracking(row.trackingNumber)) {
-      errors.push('Tracking number may only contain letters and digits')
-    }
-
-    if (!DATE_PATTERN.test(row.date)) {
-      errors.push('Date must be written as yyyy-mm-dd')
-    }
-
-    if (!TIME_PATTERN.test(row.time)) {
-      errors.push('Time must be written as h:mm (e.g. 14:30)')
-    }
-
-    if (row.senderState && !US_STATE_CODES.includes(row.senderState)) {
-      errors.push('Sender state must be a 2-letter US state code')
-    }
-
-    if (row.destState && !US_STATE_CODES.includes(row.destState)) {
-      errors.push('Destination state must be a 2-letter US state code')
-    }
-
-    if (row.senderZip && !ZIP_PATTERN.test(row.senderZip)) {
-      errors.push('Sender ZIP must be 5 digits (e.g. 77036)')
-    }
-
-    if (row.destZip && !ZIP_PATTERN.test(row.destZip)) {
-      errors.push('Destination ZIP must be 5 digits (e.g. 06810)')
+    // The form and the sheet share one rule set, so both accept and reject
+    // exactly the same values.
+    for (const [field, validator] of Object.entries(RECEIPT_VALIDATORS)) {
+      const error = validator(row[field], row)
+      if (error) errors.push(error)
     }
 
     if (row.weight && !parseWeight(row.weight)) {

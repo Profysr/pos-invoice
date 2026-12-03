@@ -1,5 +1,24 @@
 const MONEY_PATTERN = /^(\d*)(?:\.(\d{1,2}))?$/
 
+// Card payment types printed on the receipt ("Credit Card Remit" / "Debit Card Remit").
+export const CARD_PAYMENT_TYPES = ['Credit', 'Debit']
+export const DEFAULT_CARD_PAYMENT_TYPE = CARD_PAYMENT_TYPES[0]
+
+// "credit" -> "Credit"; anything else -> ''.
+export function normalizePaymentMethod(value) {
+  const candidate = String(value ?? '')
+    .trim()
+    .toLowerCase()
+  return CARD_PAYMENT_TYPES.find((type) => type.toLowerCase() === candidate) ?? ''
+}
+
+// Card brand labels are printed in uppercase.
+export function toUpperCardText(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+}
+
 function requiredText(value, field) {
   const text = typeof value === 'string' ? value.trim() : ''
   if (!text) throw new Error(`${field} is required`)
@@ -190,8 +209,10 @@ export function normalizeShippingReceiptDraft(values, id) {
     approval: optionalText(values?.approval, 'Approval code'),
     transaction: optionalText(values?.transaction, 'Transaction number'),
     aid: optionalText(values?.aid, 'AID'),
-    applicationLabel: optionalText(values?.applicationLabel, 'Application label'),
-    cardType: optionalText(values?.cardType, 'Card type'),
+    applicationLabel: toUpperCardText(values?.applicationLabel),
+    cardType: toUpperCardText(values?.cardType),
+    paymentMethod:
+      normalizePaymentMethod(values?.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
     ufn: optionalText(values?.ufn, 'UFN'),
     receiptNumber: optionalText(values?.receiptNumber, 'Receipt number'),
     clerk: optionalText(values?.clerk, 'Clerk'),
@@ -313,8 +334,10 @@ export function makeReceiptData(values) {
       approval: values.approval || '',
       transaction: values.transaction || '',
       aid: values.aid || '',
-      applicationLabel: values.applicationLabel || '',
-      cardType: values.cardType || ''
+      applicationLabel: toUpperCardText(values.applicationLabel),
+      cardType: toUpperCardText(values.cardType),
+      paymentMethod:
+        normalizePaymentMethod(values.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE
     },
     receipt: {
       ufn: values.ufn || '',
@@ -356,8 +379,10 @@ export function storedShippingReceiptToDraft(invoice) {
     approval: invoice.approval || '',
     transaction: invoice.transaction || '',
     aid: invoice.aid || '',
-    applicationLabel: invoice.applicationLabel || '',
-    cardType: invoice.cardType || '',
+    applicationLabel: toUpperCardText(invoice.applicationLabel),
+    cardType: toUpperCardText(invoice.cardType),
+    paymentMethod:
+      normalizePaymentMethod(invoice.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
     ufn: invoice.ufn || '',
     receiptNumber: invoice.receiptNumber || '',
     clerk: invoice.clerk || ''

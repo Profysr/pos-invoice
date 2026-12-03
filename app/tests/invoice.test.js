@@ -179,6 +179,7 @@ test('makeReceiptData prepares every field the receipt template renders', () => 
     aid: 'A0000000041010',
     applicationLabel: 'MASTERCARD',
     cardType: 'MASTERCARD',
+    paymentMethod: 'Debit',
     ufn: '055445-0660',
     receiptNumber: '840-59560144-1-8467728-2',
     clerk: '09'
@@ -200,6 +201,7 @@ test('makeReceiptData prepares every field the receipt template renders', () => 
   assert.equal(data.payment.aid, 'A0000000041010')
   assert.equal(data.payment.applicationLabel, 'MASTERCARD')
   assert.equal(data.payment.cardType, 'MASTERCARD')
+  assert.equal(data.payment.paymentMethod, 'Debit')
 
   assert.equal(data.receipt.ufn, '055445-0660')
   assert.equal(data.receipt.number, '840-59560144-1-8467728-2')
@@ -237,8 +239,9 @@ test('the payment and receipt details round-trip through the stored draft', () =
       approval: '89905P',
       transaction: '614',
       aid: 'A0000000041010',
-      applicationLabel: 'MASTERCARD',
-      cardType: 'MASTERCARD',
+      applicationLabel: 'mastercard',
+      cardType: 'visa',
+      paymentMethod: 'debit',
       ufn: '055445-0660',
       receiptNumber: '840-59560144-1-8467728-2',
       clerk: '09'
@@ -249,6 +252,10 @@ test('the payment and receipt details round-trip through the stored draft', () =
   assert.equal(invoice.cardName, 'MasterCard')
   assert.equal(invoice.receiptNumber, '840-59560144-1-8467728-2')
   assert.equal(invoice.clerk, '09')
+  // Card brand labels are stored in uppercase.
+  assert.equal(invoice.applicationLabel, 'MASTERCARD')
+  assert.equal(invoice.cardType, 'VISA')
+  assert.equal(invoice.paymentMethod, 'Debit')
 
   const draft = storedShippingReceiptToDraft(invoice)
   assert.equal(draft.cardName, 'MasterCard')
@@ -257,7 +264,8 @@ test('the payment and receipt details round-trip through the stored draft', () =
   assert.equal(draft.transaction, '614')
   assert.equal(draft.aid, 'A0000000041010')
   assert.equal(draft.applicationLabel, 'MASTERCARD')
-  assert.equal(draft.cardType, 'MASTERCARD')
+  assert.equal(draft.cardType, 'VISA')
+  assert.equal(draft.paymentMethod, 'Debit')
   assert.equal(draft.ufn, '055445-0660')
   assert.equal(draft.receiptNumber, '840-59560144-1-8467728-2')
   assert.equal(draft.clerk, '09')

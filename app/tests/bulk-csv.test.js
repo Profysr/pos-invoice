@@ -85,7 +85,50 @@ test('validateCsvImport: flags missing required fields per row', () => {
     rows: [{ ...VALID_ROW, trackingNumber: '' }]
   })
   strictEqual(result.rows[0].isValid, false)
-  ok(result.rows[0].errors.some((e) => e.includes('trackingNumber is required')))
+  ok(result.rows[0].errors.some((e) => e.includes('Tracking number is required')))
+})
+
+test('validateCsvImport: accepts an alphanumeric tracking number', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, trackingNumber: 'AB123456789' }]
+  })
+  strictEqual(result.rows[0].isValid, true)
+})
+
+test('validateCsvImport: accepts a 5+4 ZIP code', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, destZip: '06810-1234' }]
+  })
+  strictEqual(result.rows[0].isValid, true)
+})
+
+test('validateCsvImport: weight stays optional', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, weight: '' }]
+  })
+  strictEqual(result.rows[0].isValid, true)
+})
+
+test('validateCsvImport: defaults the payment type to Credit and uppercases card fields', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, cardType: 'mastercard', applicationLabel: 'visa' }]
+  })
+  strictEqual(result.rows[0].entry.paymentMethod, 'Credit')
+  strictEqual(result.rows[0].entry.cardType, 'MASTERCARD')
+  strictEqual(result.rows[0].entry.applicationLabel, 'VISA')
+})
+
+test('validateCsvImport: flags an unknown payment type', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, paymentMethod: 'Cash' }]
+  })
+  strictEqual(result.rows[0].isValid, false)
+  ok(result.rows[0].errors.some((e) => e.includes('Payment type')))
 })
 
 test('validateCsvImport: invoice number is optional (the app generates it)', () => {

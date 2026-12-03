@@ -168,6 +168,7 @@ export default function BulkPrintingPage() {
         aid: editingEntry.aid || '',
         applicationLabel: editingEntry.applicationLabel || '',
         cardType: editingEntry.cardType || '',
+        paymentMethod: editingEntry.paymentMethod || 'Credit',
         ufn: editingEntry.ufn || '',
         receiptNumber: editingEntry.receiptNumber || '',
         clerk: editingEntry.clerk || ''

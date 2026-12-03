@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { CARD_PAYMENT_TYPES, DEFAULT_CARD_PAYMENT_TYPE } from '../shared/invoice.js'
 
 const DEFAULT_PAGE_SIZE = 15
 const INVOICE_PRINT_STATUSES = ['not_printed', 'queued', 'printing', 'succeeded', 'failed']
@@ -266,6 +267,13 @@ const migrations = [
       ALTER TABLE invoices ADD COLUMN receipt_number TEXT NOT NULL DEFAULT '';
       ALTER TABLE invoices ADD COLUMN clerk TEXT NOT NULL DEFAULT '';
     `
+  },
+  {
+    version: 9,
+    sql: `
+      -- Credit or Debit, printed as "<type> Card Remit".
+      ALTER TABLE invoices ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Credit';
+    `
   }
 ]
 
@@ -476,6 +484,7 @@ function mapInvoice(row, items = []) {
     aid: row.aid || '',
     applicationLabel: row.application_label || '',
     cardType: row.card_type || '',
+    paymentMethod: row.payment_method || DEFAULT_CARD_PAYMENT_TYPE,
     ufn: row.ufn || '',
     receiptNumber: row.receipt_number || '',
     clerk: row.clerk || '',
@@ -717,6 +726,13 @@ export function createDatabaseStore(databasePath) {
       const invoiceTime = requiredText(input?.invoiceTime, 'Invoice time')
       const currency = requiredText(input?.currency ?? 'USD', 'Invoice currency').toUpperCase()
       if (currency.length !== 3) throw new Error('Invoice currency must have three letters')
+      const paymentMethodInput = optionalText(input?.paymentMethod, 'Payment type')
+      const paymentMethod = paymentMethodInput
+        ? CARD_PAYMENT_TYPES.find((type) => type.toLowerCase() === paymentMethodInput.toLowerCase())
+        : DEFAULT_CARD_PAYMENT_TYPE
+      if (!paymentMethod) {
+        throw new Error(`Payment type must be one of: ${CARD_PAYMENT_TYPES.join(', ')}`)
+      }
       if (!Array.isArray(items) || items.length === 0) {
         throw new Error('Invoice must contain at least one line item')
       }
@@ -744,7 +760,7 @@ export function createDatabaseStore(databasePath) {
                 shipping_service, destination_city, destination_state, destination_zip,
                 package_weight, expected_delivery_date, tracking_number,
                 card_name, account_masked, approval, transaction_number, aid,
-                application_label, card_type, ufn, receipt_number, clerk,
+                application_label, card_type, payment_method, ufn, receipt_number, clerk,
                 sender_name, sender_street, sender_city, sender_state, sender_zip, sender_contact,
                 insurance_label, notes, print_status, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?,
@@ -754,7 +770,8 @@ export function createDatabaseStore(databasePath) {
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
-                     ?, ?, ?, ?, ?)
+                     ?, ?, ?, ?, ?,
+                     ?)
              ON CONFLICT(id) DO UPDATE SET
                invoice_number = excluded.invoice_number,
                invoice_date = excluded.invoice_date,
@@ -781,6 +798,7 @@ export function createDatabaseStore(databasePath) {
                aid = excluded.aid,
                application_label = excluded.application_label,
                card_type = excluded.card_type,
+               payment_method = excluded.payment_method,
                ufn = excluded.ufn,
                receipt_number = excluded.receipt_number,
                clerk = excluded.clerk,
@@ -824,6 +842,7 @@ export function createDatabaseStore(databasePath) {
             optionalText(input?.aid, 'AID'),
             optionalText(input?.applicationLabel, 'Application label'),
             optionalText(input?.cardType, 'Card type'),
+            paymentMethod,
             optionalText(input?.ufn, 'UFN'),
             optionalText(input?.receiptNumber, 'Receipt number'),
             optionalText(input?.clerk, 'Clerk'),
