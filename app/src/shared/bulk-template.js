@@ -168,7 +168,22 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 18,
     numFmt: 'yyyy-mm-dd',
     required: false,
-    note: 'Expected delivery date (optional).',
+    note: 'Expected delivery date (optional, yyyy-mm-dd). Mutually exclusive with acceptanceDate: only printed when the receipt template is Label Purchase.',
+    example: () => {
+      const date = new Date()
+      date.setDate(date.getDate() + 5)
+      return date
+    }
+  },
+  {
+    // Placed with the other date columns. The importer matches columns by
+    // header name, so spreadsheets saved with an older column order still
+    // import.
+    header: 'acceptanceDate',
+    width: 18,
+    numFmt: 'yyyy-mm-dd',
+    required: false,
+    note: 'Acceptance date (optional, yyyy-mm-dd). Mutually exclusive with expectedDeliveryDate: only printed when the receipt template is Label Scan.',
     example: () => {
       const date = new Date()
       date.setDate(date.getDate() + 5)

@@ -44,6 +44,7 @@ export function buildInvoicePayload({ entry, index, invoiceId, printer }) {
       destinationZip: entry.destZip,
       packageWeight,
       expectedDeliveryDate: entry.expectedDeliveryDate || '',
+      acceptanceDate: entry.acceptanceDate || '',
       trackingNumber: entry.trackingNumber,
       notes: '',
       senderName: entry.senderName,

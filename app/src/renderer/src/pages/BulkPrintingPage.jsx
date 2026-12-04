@@ -194,6 +194,7 @@ export default function BulkPrintingPage() {
         destinationZip: editingEntry.destZip,
         packageWeight: editingEntry.weight || '',
         expectedDeliveryDate: editingEntry.expectedDeliveryDate || '',
+        acceptanceDate: editingEntry.acceptanceDate || '',
         currency: 'USD',
         cardName: editingEntry.cardName || '',
         accountMasked: editingEntry.accountMasked || '',
@@ -422,9 +423,7 @@ export default function BulkPrintingPage() {
         size="90vw"
         centered
         styles={{
-          // The editor fills the modal like it fills the invoice page: the
-          // form body and the receipt preview scroll on their own instead of
-          // the whole modal scrolling as one block.
+          // The editor fills the modal like it fills the invoice page: the form body and the receipt preview scroll on their own instead of the whole modal scrolling as one block.
           content: { height: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
           body: { flex: 1, minHeight: 0, overflow: 'hidden', padding: 0 }
         }}
