@@ -110,6 +110,21 @@ test('the scan receipt renders without the fields it does not have yet', () => {
   assert.ok(textOf(ops).includes('9201 9903 6700 7536 4099 45'))
 })
 
+test('the purchase receipt prints the payment and the receipt details only when they are included', () => {
+  const printer = { characterWidth: 42, paperWidthMm: 80 }
+  const { ops } = buildReceiptDocument({
+    receiptData: makeReceiptData({ ...receipt, includePayment: false, includeReceipt: false }),
+    printer,
+    templateId: 'label-purchase-receipt'
+  })
+
+  const text = textOf(ops)
+  assert.ok(!text.includes('Card Remit'))
+  assert.ok(!text.includes('UFN'))
+  // The rest of the receipt is untouched.
+  assert.ok(text.includes('Expected Delivery Date'))
+})
+
 test('the scan receipt prints the acceptance date, the purchase receipt the expected delivery', () => {
   const printer = { characterWidth: 42, paperWidthMm: 80 }
   const data = makeReceiptData({ ...receipt, acceptanceDate: '2026-08-13' })

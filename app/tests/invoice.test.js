@@ -244,6 +244,32 @@ test('makeReceiptData prepares every field the receipt template renders', () => 
 
   // The receipt prints a hardcoded www.usps.com, so the sender phone is gone.
   assert.equal('contact' in data.store, false)
+
+  // The switches that decide whether the payment and receipt details print.
+  assert.equal(data.includePayment, true)
+  assert.equal(data.includeReceipt, true)
+})
+
+test('the payment and receipt details switches travel with the receipt', () => {
+  const { invoice } = normalizeShippingReceiptDraft(
+    {
+      invoiceNumber: 'INV-2026-0001',
+      date: '2026-12-02',
+      time: '16:38',
+      trackingNumber: '9505515815016336289701',
+      price: '12.00',
+      includePayment: false,
+      includeReceipt: false
+    },
+    'receipt-1'
+  )
+
+  assert.equal(invoice.includePayment, false)
+  assert.equal(invoice.includeReceipt, false)
+
+  const draft = storedShippingReceiptToDraft(invoice)
+  assert.equal(draft.includePayment, false)
+  assert.equal(draft.includeReceipt, false)
 })
 
 test('the payment and receipt details round-trip through the stored draft', () => {

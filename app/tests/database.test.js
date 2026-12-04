@@ -129,6 +129,7 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
     packageWeight: '14 lb 6 oz',
     expectedDeliveryDate: '2026-11-20',
     acceptanceDate: '2026-11-18',
+    includePayment: false,
     trackingNumber: '9201990367007536409945'
   }
   const items = [
@@ -148,6 +149,8 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
   assert.equal(saved.currency, 'USD')
   assert.equal(saved.expectedDeliveryDate, '2026-11-20')
   assert.equal(saved.acceptanceDate, '2026-11-18')
+  assert.equal(saved.includePayment, false)
+  assert.equal(saved.includeReceipt, true)
   assert.equal(saved.senderName, 'DE MOSS')
   assert.equal(saved.senderStreet, '5800 Corporate Dr')
   assert.equal(saved.senderCity, 'Houston')
