@@ -15,13 +15,15 @@ const PNG_SCALE = 2
  *
  * @param {object} receipt - DB-shaped receipt record
  * @param {object} printer - printer profile row from the database
+ * @param {string} [templateId] - receipt template id from the registry
  * @returns {Buffer} PNG bytes
  */
-export function renderReceiptPng(receipt, printer) {
+export function renderReceiptPng(receipt, printer, templateId) {
   if (!receipt) throw new Error('Missing receipt data')
   const { ops, profile } = buildReceiptDocument({
     receiptData: makeReceiptData(receipt),
-    printer
+    printer,
+    templateId
   })
   return opsToPng(ops, profile, undefined, { scale: PNG_SCALE })
 }

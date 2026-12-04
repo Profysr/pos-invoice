@@ -1,7 +1,10 @@
 import { NavLink } from '@mantine/core'
-import { IconPrinter } from '@tabler/icons-react'
+import { IconPrinter, IconReceipt } from '@tabler/icons-react'
 
-const items = [{ id: 'printer', label: 'Printer', icon: IconPrinter }]
+const items = [
+  { id: 'printer', label: 'Printer', icon: IconPrinter },
+  { id: 'receipt', label: 'Receipt', icon: IconReceipt }
+]
 
 function SettingsNavigation({ activeTab, onChange }) {
   return (

@@ -6,21 +6,29 @@ import {
   groupTrackingNumber
 } from './invoice.js'
 import { paperPreset } from './paper.js'
+import { getReceiptTemplate } from './receipt-templates.js'
 
 export { formatReceiptDate, formatReceiptDateOnly, formatReceiptTime, groupTrackingNumber }
 
 /**
- * The receipt template lives in new-template.json next to this module
- * (app/src/shared), so it can be edited visually at
- * https://arka162.github.io/retail-print-kit/designer/ and re-imported
- * without touching source code. All receipt layout — block order, alignment,
- * bolding, column widths, table headers and the logo image — is defined
- * there. This module only prepares the raw data values that fill {{...}}
- * placeholders and turns the rendered operations into the canonical document
- * shared by preview and printing.
+ * The receipt templates live in app/src/templates so they can be edited
+ * visually at https://arka162.github.io/retail-print-kit/designer/ and
+ * re-imported without touching source code. All receipt layout — block order,
+ * alignment, bolding, column widths, table headers and the logo image — is
+ * defined there. This module only prepares the raw data values that fill
+ * {{...}} placeholders and turns the rendered operations into the canonical
+ * document shared by preview and printing.
+ *
+ * The user picks the template in Settings; shared/receipt-templates.js is the
+ * registry that maps the stored id to the layout document.
  */
-import RECEIPT_TEMPLATE from './new-template.json' with { type: 'json' }
-export { RECEIPT_TEMPLATE }
+export {
+  RECEIPT_TEMPLATES,
+  DEFAULT_RECEIPT_TEMPLATE_ID,
+  RECEIPT_TEMPLATE_SETTING_KEY,
+  getReceiptTemplate,
+  isReceiptTemplateId
+} from './receipt-templates.js'
 
 /**
  * Build the printer profile from a printer profile row.
@@ -59,11 +67,14 @@ export function buildPrinterProfile(printer) {
  *
  * @param {object} receiptData - template-ready data from makeReceiptData()
  * @param {object} printer - { characterWidth, paperWidthMm, ... }
+ * @param {string} [templateId] - template from the registry; defaults to the
+ *   template the app prints with
  * @returns {{ data: object, profile: object, ops: import('retail-print-kit').Op[] }}
  */
-export function buildReceiptDocument({ receiptData, printer }) {
+export function buildReceiptDocument({ receiptData, printer, templateId }) {
   const profile = buildPrinterProfile(printer)
-  let ops = render(RECEIPT_TEMPLATE, receiptData, profile)
+  const template = getReceiptTemplate(templateId).template
+  let ops = render(template, receiptData, profile)
 
   // ESC @ initialization at the start.
   ops.unshift({ kind: 'init' })

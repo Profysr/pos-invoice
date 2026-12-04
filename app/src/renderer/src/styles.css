@@ -271,6 +271,25 @@ body {
   max-height: 60vh;
 }
 
+/* Receipt template picker: one large square card per template. The preview
+   image goes here later, so the card reserves a square area today. */
+.receipt-template-card {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.receipt-template-card[data-checked] {
+  border-color: var(--mantine-color-accent-6);
+  background-color: var(--mantine-color-accent-0);
+}
+
 button {
   cursor: pointer;
 }
