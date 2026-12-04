@@ -14,6 +14,11 @@ import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-tr
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
 import { renderReceiptPng } from './receipt-image.js'
 import { defaultPrinterProfile, isPrintableProfile } from '../shared/paper.js'
+import {
+  DEFAULT_RECEIPT_TEMPLATE_ID,
+  RECEIPT_TEMPLATE_SETTING_KEY,
+  isReceiptTemplateId
+} from '../shared/receipt-templates.js'
 
 // TESTING: when true, every print sends a short test ESC job instead of the
 // full receipt, so batch logic can be tested without wasting paper.
@@ -61,6 +66,16 @@ function configuredPrinter() {
 function resolvePrinter(payloadPrinter) {
   const printer = payloadPrinter ?? database.getPrinter('default')
   return isPrintableProfile(printer) ? printer : null
+}
+
+// The receipt template the user selected in Settings. An unknown id falls ack to the default in the template registry.
+function receiptTemplateId() {
+  return database.getSetting(RECEIPT_TEMPLATE_SETTING_KEY) ?? DEFAULT_RECEIPT_TEMPLATE_ID
+}
+
+// Print one receipt with the selected template.
+function sendWithTemplate(receipt, printer) {
+  return batchSend()(receipt, printer, receiptTemplateId())
 }
 
 // The printer to print with, or a clear failure when the app has none. Used by
@@ -222,8 +237,18 @@ function registerIpcHandlers() {
     return {
       company,
       printer,
-      invoiceNumber: database.nextInvoiceNumber()
+      invoiceNumber: database.nextInvoiceNumber(),
+      receiptTemplateId: receiptTemplateId()
     }
+  })
+
+  // Receipt template selection (Settings > Receipt). The stored id is read by every render path, so switching templates changes what prints next.
+  ipcMain.handle('receipt-template:get', () => receiptTemplateId())
+
+  ipcMain.handle('receipt-template:save', (_event, id) => {
+    if (!isReceiptTemplateId(id)) throw new Error('Unknown receipt template')
+    database.setSetting(RECEIPT_TEMPLATE_SETTING_KEY, id)
+    return id
   })
 
   // Null means the app has no printer profile yet; the caller decides whether
@@ -269,9 +294,7 @@ function registerIpcHandlers() {
     const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     database.setInvoicePrintStatus(saved.id, 'printing')
 
-    // The renderer fetches the printer configuration once per batch and passes it
-    // along so we do not re-read SQLite on every receipt. Fall back to the stored
-    // printer for single-invoice callers that do not supply one.
+    // The renderer fetches the printer configuration once per batch and passes it along so we do not re-read SQLite on every receipt. Fall back to the stored printer for single-invoice callers that do not supply one.
     const printer = resolvePrinter(payload.printer)
     if (!printer) {
       const message =
@@ -291,8 +314,7 @@ function registerIpcHandlers() {
         print: {
           status: 'failed',
           message,
-          // Fatal: a batch must stop here instead of saving receipt after
-          // receipt that can never be printed.
+          // Fatal: a batch must stop here instead of saving receipt after receipt that can never be printed.
           fatal: true
         }
       }
@@ -300,7 +322,7 @@ function registerIpcHandlers() {
 
     try {
       // One direct LAN/USB pipeline for every configured printer.
-      const result = await batchSend()(saved, printer)
+      const result = await sendWithTemplate(saved, printer)
 
       database.recordPrintResult({
         id: randomUUID(),
@@ -395,7 +417,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('receipt:generate-png', async (_event, payload) => {
     const printer = configuredPrinter()
-    const pngBuffer = renderReceiptPng(payload?.receipt, printer)
+    const pngBuffer = renderReceiptPng(payload?.receipt, printer, receiptTemplateId())
     return { ok: true, pngData: pngBuffer.toString('base64') }
   })
 
@@ -404,7 +426,7 @@ function registerIpcHandlers() {
     // rendered before we know there is one.
     const printer = configuredPrinter()
     const { receipt, filename } = payload
-    const pngBuffer = renderReceiptPng(receipt, printer)
+    const pngBuffer = renderReceiptPng(receipt, printer, receiptTemplateId())
     return savePngToFile(pngBuffer, filename)
   })
 
@@ -418,9 +440,10 @@ function registerIpcHandlers() {
 
     // Rendered up front so a cancelled dialog never leaves a half-written
     // archive behind.
+    const templateId = receiptTemplateId()
     const images = receipts.map((receipt) => ({
       name: receipt.filename,
-      png: renderReceiptPng(receipt.receipt, printer)
+      png: renderReceiptPng(receipt.receipt, printer, templateId)
     }))
 
     const result = await dialog.showSaveDialog({
@@ -451,11 +474,11 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
-    return reprintBatch({ database, batchId, printer: requirePrinter(), send: batchSend() })
+    return reprintBatch({ database, batchId, printer: requirePrinter(), send: sendWithTemplate })
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: batchSend() })
+    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: sendWithTemplate })
   })
 }
 
