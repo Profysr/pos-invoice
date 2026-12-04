@@ -338,6 +338,58 @@ test('paginates and searches print batches', (t) => {
   assert.equal(batch.receipts[0].invoiceNumber, 'INV-001')
 })
 
+test('creates an open batch first and links the receipts into it while they print', (t) => {
+  const { store } = createTestStore(t)
+
+  for (let index = 1; index <= 3; index++) {
+    store.saveInvoice(
+      {
+        id: `invoice-${index}`,
+        invoiceNumber: `INV-${index}`,
+        invoiceDate: '2026-01-01',
+        invoiceTime: '10:30',
+        currency: 'USD'
+      },
+      [
+        {
+          id: `item-${index}`,
+          description: 'Delivery service',
+          quantityMilli: 1000,
+          unitPrice: 1000
+        }
+      ]
+    )
+  }
+
+  // The batch is created before the first receipt prints: it is open and it
+  // knows how many receipts it is planned for.
+  const batch = store.createBatch('BATCH-OPEN', [], { totalReceipts: 3, status: 'printing' })
+  assert.equal(batch.status, 'printing')
+  assert.equal(batch.totalReceipts, 3)
+  assert.equal(store.getBatch(batch.id).receipts.length, 0)
+
+  store.linkReceiptToBatch(batch.id, 'invoice-1', 0, 1, 0)
+  store.linkReceiptToBatch(batch.id, 'invoice-2', 1, 1, 1)
+  // Linking the same receipt twice changes nothing.
+  store.linkReceiptToBatch(batch.id, 'invoice-2', 1, 1, 1)
+
+  const after = store.getBatch(batch.id)
+  assert.equal(after.receipts.length, 2)
+  assert.deepEqual(after.receipts.map((r) => r.id), ['invoice-1', 'invoice-2'])
+  assert.equal(after.successfulPrints, 1)
+  assert.equal(after.failedPrints, 1)
+
+  // The final update can also correct the planned size.
+  store.updateBatchProgress(batch.id, 'partially_failed', 1, 1, 2)
+  const finalized = store.getBatch(batch.id)
+  assert.equal(finalized.status, 'partially_failed')
+  assert.equal(finalized.totalReceipts, 2)
+
+  // The open batches are the ones a crash left behind.
+  assert.equal(store.listBatchesByStatus('printing').length, 0)
+  assert.equal(store.listBatchesByStatus('partially_failed').length, 1)
+})
+
 test('enforces invoice-number uniqueness and records print history', (t) => {
   const { store } = createTestStore(t)
   const invoice = {
@@ -484,6 +536,33 @@ test('generates unique invoice numbers and updates print status', (t) => {
   const afterDelete = store.nextInvoiceNumber()
   assert.notEqual(afterDelete, first)
   assert.notEqual(afterDelete, second)
+})
+
+test('a receipt stored without printing can be marked failed right away', (t) => {
+  const { store } = createTestStore(t)
+
+  store.saveInvoice(
+    {
+      id: 'invoice-unsent',
+      invoiceNumber: 'INV-UNSENT',
+      invoiceDate: '2026-01-01',
+      invoiceTime: '10:00',
+      currency: 'USD'
+    },
+    [
+      {
+        id: 'item-unsent',
+        description: 'Delivery service',
+        quantityMilli: 1000,
+        unitPrice: 1000
+      }
+    ]
+  )
+
+  // The bulk printer stores the receipts it could not print this way, so they
+  // stay in the batch and can be retried.
+  assert.equal(store.setInvoicePrintStatus('invoice-unsent', 'failed'), true)
+  assert.equal(store.getInvoice('invoice-unsent').printStatus, 'failed')
 })
 
 test('printer profiles round-trip for network and usb with validation', (t) => {

@@ -94,6 +94,20 @@ When the user clicks Print All:
 7. Continue processing remaining receipts when an individual receipt fails.
 8. Save the final batch status.
 
+> **Implementation note (Dec 2026):** the batch is created *before* the first
+> receipt prints. It is opened with the `printing` status and the number of
+> receipts it is planned for; every receipt is linked into the batch, together
+> with the running success/failure counters, as soon as it is stored. A run
+> that is cancelled, or that hits a printer failure, stores the remaining
+> receipts as `failed` so they stay in the batch and can be retried. A
+> cancelled run leaves the batch `partially_failed`: it is incomplete, but
+> still retryable and downloadable.
+>
+> If the app crashes mid-run, the batch is still `printing` on disk. The next
+> start closes it from the receipts that were linked: `completed` when every
+> planned receipt printed, `failed` when nothing printed, `partially_failed`
+> when the run was interrupted.
+
 Do not modify existing single-invoice printing functionality.
 
 ## 4. Print History
