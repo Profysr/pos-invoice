@@ -1,5 +1,5 @@
 {
-  "name": "usps-scan-label",
+  "name": "label-scan-receipt",
   "version": 1,
   "kind": "receipt",
   "blocks": [

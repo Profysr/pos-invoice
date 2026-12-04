@@ -1,5 +1,5 @@
 {
-  "name": "usps-shipping-receipt-v2",
+  "name": "label-purchase-receipt",
   "version": 1,
   "kind": "receipt",
   "blocks": [
