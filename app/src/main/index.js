@@ -126,7 +126,7 @@ function ensurePdfWindow() {
   return pdfWindow
 }
 
-async function generatePdfFromHtml(html) {
+async function renderPdfFromHtml(html) {
   const win = ensurePdfWindow()
   const tempHtml = join(tmpdir(), `receipt-${randomUUID()}.html`)
   await fs.writeFile(tempHtml, html)
@@ -157,6 +157,16 @@ async function generatePdfFromHtml(html) {
 
   await fs.unlink(tempHtml).catch(() => {})
   return pdfBuffer
+}
+
+// Serialize PDF jobs: the hidden window has a single navigation and a
+// single-shot load handler, so overlapping calls would print each other's
+// content. A failed job rejects its caller but never stalls the queue.
+let pdfQueue = Promise.resolve()
+function generatePdfFromHtml(html) {
+  const job = pdfQueue.then(() => renderPdfFromHtml(html))
+  pdfQueue = job.catch(() => {})
+  return job
 }
 
 async function savePdfToFile(pdfBuffer, defaultName) {
@@ -232,6 +242,14 @@ function registerIpcHandlers() {
     return database.getCompany() || defaultCompany()
   }
 
+  // Shape check at the IPC boundary: a malformed invoke fails with a clear
+  // message instead of a TypeError from inside the DB layer.
+  function assertInvoicePayload(payload) {
+    if (!payload?.invoice || !Array.isArray(payload?.items)) {
+      throw new Error('Malformed invoice payload: expected { invoice, items }')
+    }
+  }
+
   // Bulk imports have no reference-number column: the app generates one
   // (INV-2026-0001) for every row that does not carry its own.
   function withInvoiceNumber(invoice) {
@@ -289,6 +307,7 @@ function registerIpcHandlers() {
   ipcMain.handle('invoice:delete', (_event, id) => ({ deleted: database.deleteInvoice(id) }))
 
   ipcMain.handle('invoice:print', async (_event, payload) => {
+    assertInvoicePayload(payload)
     const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     database.setInvoicePrintStatus(saved.id, 'printing')
 
@@ -368,6 +387,7 @@ function registerIpcHandlers() {
   // Save an invoice without printing. Used by bulk printing so receipts can be
   // stored first, edited if needed, and printed later (including crash recovery).
   ipcMain.handle('invoice:save', async (_event, payload) => {
+    assertInvoicePayload(payload)
     const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     return {
       invoice: database.getInvoice(saved.id)
