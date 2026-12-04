@@ -136,3 +136,22 @@ function sanitizeReceiptText(value) {
 export function buildReceiptPreviewHtml({ ops, profile }) {
   return opsToHtml(ops, profile, { document: true })
 }
+
+/**
+ * The same preview, split into the stylesheet and the markup.
+ *
+ * The on-screen preview renders this inside a shadow root instead of an
+ * iframe, so the library's full HTML document is taken apart here. Inside a
+ * shadow root there is no body element: the document's `body` rule becomes
+ * the rule of the surface that wraps the receipt.
+ *
+ * @param {import('retail-print-kit').Op[]} ops
+ * @param {object} profile
+ * @returns {{ style: string, body: string }}
+ */
+export function buildReceiptPreviewParts({ ops, profile }) {
+  const html = buildReceiptPreviewHtml({ ops, profile })
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? ''
+  const body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1] ?? ''
+  return { style: style.replace('body{', '.receipt-preview-surface{'), body }
+}

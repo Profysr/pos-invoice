@@ -118,7 +118,15 @@ export function NewInvoiceEditor({
   // An edited receipt keeps the template it was created with; a new one uses the template selected in Settings.
   const templateId = editInvoice?.templateId || bootstrap?.receiptTemplateId
 
-  const receiptData = useMemo(() => makeReceiptData(form.values), [form.values])
+  // The preview follows the form on blur: typing fills the inputs, but the
+  // receipt document is only rebuilt when a field is left. The print always
+  // uses the form values, so it never waits for a blur.
+  const [previewValues, setPreviewValues] = useState(form.values)
+  const receiptData = useMemo(() => makeReceiptData(previewValues), [previewValues])
+
+  const handleFieldBlur = useCallback((field, value) => {
+    setPreviewValues((previous) => ({ ...previous, [field]: value }))
+  }, [])
 
   const handlePrint = useCallback(async () => {
     const validation = form.validate()
@@ -190,7 +198,7 @@ export function NewInvoiceEditor({
       <Flex
         component="section"
         className="app-content-panel"
-        p="sm"
+        // p="sm"
         mih={0}
         style={{ flex: '0 0 57%', minWidth: 0, alignSelf: 'stretch' }}
       >
@@ -198,6 +206,7 @@ export function NewInvoiceEditor({
           form={form}
           title={editInvoice ? 'Edit receipt' : 'New receipt'}
           templateId={templateId}
+          onFieldBlur={handleFieldBlur}
           onPrint={handlePrint}
           printing={printing}
           buttonLabel={buttonLabel}

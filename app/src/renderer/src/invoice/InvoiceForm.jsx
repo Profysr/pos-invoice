@@ -304,7 +304,7 @@ const SECTIONS = [
   }
 ]
 
-function FormField({ name, form, templateId }) {
+function FormField({ name, form, templateId, onFieldBlur }) {
   const {
     component: Component = TextInput,
     description,
@@ -313,12 +313,31 @@ function FormField({ name, form, templateId }) {
     ...props
   } = FIELDS[name]
   const fieldDisabled = typeof disabled === 'function' ? disabled(form, templateId) : disabled
+  const inputProps = form.getInputProps(name)
+  const customOnChange = onChange ? onChange(form) : null
+
+  // The preview follows the form on blur. A select commits its value when an
+  // option is picked, so it reports the new value right away.
+  const handleBlur = (event) => {
+    inputProps.onBlur?.(event)
+    // A text input carries its value in the event; a select keeps it in the form.
+    const value =
+      Component === Select ? form.values[name] : (event?.currentTarget?.value ?? '')
+    onFieldBlur?.(name, value)
+  }
+  const handleChange = (event) => {
+    if (customOnChange) customOnChange(event)
+    else inputProps.onChange?.(event)
+    if (Component === Select) onFieldBlur?.(name, event?.currentTarget?.value ?? event)
+  }
+
   return (
     <Component
       {...props}
-      {...form.getInputProps(name)}
+      {...inputProps}
+      onChange={handleChange}
+      onBlur={handleBlur}
       {...(SHOW_DESCRIPTIONS && description ? { description } : {})}
-      {...(onChange ? { onChange: onChange(form) } : {})}
       {...(fieldDisabled !== undefined ? { disabled: fieldDisabled } : {})}
     />
   )
@@ -327,7 +346,13 @@ function FormField({ name, form, templateId }) {
 function renderBlock(block, form, key, props) {
   const names = typeof block.fields === 'function' ? block.fields(props) : block.fields
   const fields = names.map((name) => (
-    <FormField key={form.key(name)} name={name} form={form} templateId={props.templateId} />
+    <FormField
+      key={form.key(name)}
+      name={name}
+      form={form}
+      templateId={props.templateId}
+      onFieldBlur={props.onFieldBlur}
+    />
   ))
   if (block.type === 'fieldset') {
     return (
@@ -352,6 +377,7 @@ function InvoiceForm({
   form,
   title = 'New receipt',
   templateId = '',
+  onFieldBlur,
   onPrint,
   printing = false,
   buttonLabel = 'Print'
@@ -361,10 +387,14 @@ function InvoiceForm({
   // user choose, and the template prints what the switch says.
   const scanTemplate = templateId === 'label-scan-receipt'
 
-  // Prepaid price is always 0, whatever the field held before.
+  // Prepaid price is always 0, whatever the field held before. The field is
+  // disabled then, so the preview is told about the new price directly.
   const prepaid = form.values.service === PREPAID_SERVICE
   useEffect(() => {
-    if (prepaid && form.values.price !== '0') form.setFieldValue('price', '0')
+    if (prepaid && form.values.price !== '0') {
+      form.setFieldValue('price', '0')
+      onFieldBlur?.('price', '0')
+    }
   })
 
   return (
@@ -373,7 +403,7 @@ function InvoiceForm({
       noValidate
       style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}
     >
-      <Group justify="space-between" align="flex-start" gap="sm" mb="sm" wrap="nowrap">
+      <Group justify="space-between" align="flex-start" gap="sm" p="sm" mb="sm" wrap="nowrap">
         <div>
           <Title order={3}>{title}</Title>
           <Text size="xs" c="dimmed">
@@ -390,14 +420,16 @@ function InvoiceForm({
         </Button>
       </Group>
 
-      <ScrollArea flex={1} mih={0} offsetScrollbars="y" scrollbarSize={8}>
+      <ScrollArea flex={1} mih={0} offsetScrollbars="y" scrollbarSize={8} p="sm">
         <Stack gap="md">
           {SECTIONS.map((section) => {
             const locked = Boolean(section.toggle) && scanTemplate
             const enabled = section.toggle ? Boolean(form.values[section.toggle]) : true
             const blocks = (enabled && !locked ? section.blocks : [])
               .filter((block) => !block.disabled)
-              .map((block, index) => renderBlock(block, form, index, { templateId }))
+              .map((block, index) =>
+                renderBlock(block, form, index, { templateId, onFieldBlur })
+              )
             const heading = (
               <Title order={4} className={section.titleClassName}>
                 {section.title}
@@ -415,9 +447,12 @@ function InvoiceForm({
                         label={locked ? 'Not in this template' : 'Include'}
                         checked={locked ? false : enabled}
                         disabled={locked}
-                        onChange={(event) =>
-                          form.setFieldValue(section.toggle, event.currentTarget.checked)
-                        }
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked
+                          form.setFieldValue(section.toggle, checked)
+                          // A switch is a deliberate choice, so the preview follows it right away.
+                          onFieldBlur?.(section.toggle, checked)
+                        }}
                       />
                     </Flex>
                   ) : (

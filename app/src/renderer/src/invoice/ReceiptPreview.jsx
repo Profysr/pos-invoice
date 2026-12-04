@@ -1,18 +1,15 @@
-import { useState } from 'react'
-import { buildReceiptDocument, buildReceiptPreviewHtml } from '../../../shared/receipt.js'
+import { useEffect, useMemo, useRef } from 'react'
+import { buildReceiptDocument, buildReceiptPreviewParts } from '../../../shared/receipt.js'
 import { PRINT_CONFIG } from '../../../shared/paper.js'
-
-/** CSS px per dot at the preview's 96 dpi baseline (retail-print-kit uses 8px cells). */
-const CELL_PX = 8
 
 /**
  * ReceiptPreview — renders the canonical receipt document (the same operations
- * used for ESC/POS printing) as on-screen HTML inside an isolated iframe.
+ * used for ESC/POS printing) as on-screen HTML inside a shadow root.
  *
- * The iframe keeps the library's preview CSS out of the app and makes the
- * preview truly independent of the app's styles. It is not a second layout
- * implementation: every line, alignment, bold run and logo raster comes from
- * `buildReceiptDocument`.
+ * The shadow root keeps the library's preview CSS out of the app, like the
+ * iframe did, but without loading a document: the receipt is swapped in place
+ * when the data changes. It is not a second layout implementation: every line,
+ * alignment, bold run and logo raster comes from `buildReceiptDocument`.
  *
  * Props:
  * - receiptData: template-ready data from makeReceiptData()
@@ -21,66 +18,46 @@ const CELL_PX = 8
  *   default template
  * - error: preview error message; shown instead of a receipt
  */
-function ReceiptPreview({
-  receiptData = {},
-  printer = {},
-  templateId,
-  error = ''
-}) {
-  // Measured content height in px; 0 until the frame's first load.
-  const [frameHeight, setFrameHeight] = useState(0)
+function ReceiptPreview({ receiptData = {}, printer = {}, templateId, error = '' }) {
+  const hostRef = useRef(null)
   const paperWidthMm = Number(printer?.paperWidthMm) || PRINT_CONFIG.paperWidthMm
 
-  let previewHtml = ''
-  let maxCols = PRINT_CONFIG.characterWidth
-  if (!error) {
+  // The receipt document is built once per data change: typing in the form
+  // does not rebuild it, it only changes when a field is left.
+  const built = useMemo(() => {
+    if (error) return { style: '', body: '', error }
     try {
       const { ops, profile } = buildReceiptDocument({ receiptData, printer, templateId })
-      previewHtml = buildReceiptPreviewHtml({ ops, profile })
-      // Paper must be wide enough for the largest font configuration (Font B has 64 cols on 80 mm).
-      maxCols = Math.max(profile.columns.a, profile.columns.b)
+      return { ...buildReceiptPreviewParts({ ops, profile }), error: '' }
     } catch (renderError) {
-      error = renderError instanceof Error ? renderError.message : String(renderError)
-      previewHtml = ''
+      return {
+        style: '',
+        body: '',
+        error: renderError instanceof Error ? renderError.message : String(renderError)
+      }
     }
-  }
+  }, [receiptData, printer, templateId, error])
 
-  if (error) {
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host || built.error) return
+    const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
+    root.innerHTML = `<style>${built.style}</style><div class="receipt-preview-surface">${built.body}</div>`
+  }, [built.style, built.body, built.error])
+
+  if (built.error) {
     return (
       <div className="receipt-preview-area" data-paper-width={paperWidthMm}>
         <div className="receipt-error" role="alert">
-          Receipt preview unavailable: {error}
+          Receipt preview unavailable: {built.error}
         </div>
       </div>
     )
   }
 
-  const paperPx = Math.round(maxCols * CELL_PX)
-  // First-paint placeholder: onLoad replaces it with the measured receipt height, so the frame never pops in at the default 150px.
-  const iframeHeightPx = Math.max(500, Math.round(paperPx * 2.5))
-
   return (
     <div className="receipt-preview-area" data-paper-width={paperWidthMm}>
-      <iframe
-        className="receipt-preview-frame"
-        title="Receipt preview"
-        srcDoc={previewHtml}
-        sandbox="allow-same-origin"
-        onLoad={(event) => {
-          const height = event.currentTarget.contentDocument?.documentElement?.scrollHeight
-          if (height) setFrameHeight(height)
-        }}
-        style={{
-          display: 'block',
-          border: 'none',
-          width: '100%',
-          height: frameHeight || iframeHeightPx,
-          // Match the inner canvas so the frame never flashes white on reload.
-          background: '#777',
-          // Display-only: wheel events fall through to the outer container, which stays the preview's single scrollbar.
-          pointerEvents: 'none'
-        }}
-      />
+      <div className="receipt-preview-host" ref={hostRef} />
     </div>
   )
 }
