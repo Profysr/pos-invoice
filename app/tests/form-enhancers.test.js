@@ -38,6 +38,13 @@ test('card labels are uppercased before they reach the form', () => {
   assert.deepEqual(calls, ['VISA'])
 })
 
+test('the account number is not touched while it is typed', () => {
+  const form = { errors: {}, validateField: () => {} }
+  const calls = mergeLikeMantine({ field: 'accountMasked', form, value: '1234567890122786' })
+
+  assert.deepEqual(calls, ['1234567890122786'])
+})
+
 test('a field that shows an error is re-validated on every keystroke', () => {
   const validated = []
   const form = {

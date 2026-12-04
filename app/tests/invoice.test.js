@@ -4,11 +4,42 @@ import {
   buildShippingReceiptFields,
   formatPrice,
   makeReceiptData,
+  maskAccountNumber,
   normalizeShippingReceiptDraft,
   parseMoneyToMinorUnits,
   sanitizeMoneyInput,
   storedShippingReceiptToDraft
 } from '../src/shared/invoice.js'
+
+test('masks an account number down to its last four characters', () => {
+  assert.equal(maskAccountNumber('1234567890122786'), 'XXXXXXXXXXXX2786')
+  assert.equal(maskAccountNumber('XXXXXXXXXXXX2786'), 'XXXXXXXXXXXX2786')
+  assert.equal(maskAccountNumber('1234-5678-9012-3456'), 'XXXXXXXXXXXXXXX3456')
+  assert.equal(maskAccountNumber('2786'), '2786')
+  assert.equal(maskAccountNumber(''), '')
+})
+
+test('the receipt never prints a raw account number', () => {
+  const data = makeReceiptData({ accountMasked: '1234567890122786' })
+  assert.equal(data.payment.accountMasked, 'XXXXXXXXXXXX2786')
+})
+
+test('the exact account number is what gets stored', () => {
+  const { invoice } = normalizeShippingReceiptDraft(
+    {
+      invoiceNumber: 'INV-2026-0001',
+      date: '2026-08-10',
+      time: '18:06',
+      trackingNumber: '9201990367007536409945',
+      price: '65.22',
+      accountMasked: '1234567890122786'
+    },
+    'receipt-1'
+  )
+
+  assert.equal(invoice.accountMasked, '1234567890122786')
+  assert.equal(storedShippingReceiptToDraft(invoice).accountMasked, '1234567890122786')
+})
 
 test('sanitizes money input down to digits and two decimal places', () => {
   assert.equal(sanitizeMoneyInput('$76'), '76')

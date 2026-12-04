@@ -122,6 +122,14 @@ test('validateCsvImport: defaults the payment type to Credit and uppercases card
   strictEqual(result.rows[0].entry.applicationLabel, 'VISA')
 })
 
+test('validateCsvImport: keeps the exact account number of an imported row', () => {
+  const result = validateCsvImport({
+    headers: BULK_TEMPLATE_HEADERS,
+    rows: [{ ...VALID_ROW, accountMasked: '1234567890122786' }]
+  })
+  strictEqual(result.rows[0].entry.accountMasked, '1234567890122786')
+})
+
 test('validateCsvImport: flags an unknown payment type', () => {
   const result = validateCsvImport({
     headers: BULK_TEMPLATE_HEADERS,

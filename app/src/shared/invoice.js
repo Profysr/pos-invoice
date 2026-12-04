@@ -19,6 +19,15 @@ export function toUpperCardText(value) {
     .toUpperCase()
 }
 
+// Keep only the last four characters of an account number.
+// "1234567890122786" -> "XXXXXXXXXXXX2786" (idempotent: masking twice is the same).
+export function maskAccountNumber(value) {
+  const text = String(value ?? '').trim()
+  if (!text) return ''
+  const visible = text.slice(-4)
+  return 'X'.repeat(Math.max(text.length - visible.length, 0)) + visible
+}
+
 function requiredText(value, field) {
   const text = typeof value === 'string' ? value.trim() : ''
   if (!text) throw new Error(`${field} is required`)
@@ -205,7 +214,7 @@ export function normalizeShippingReceiptDraft(values, id) {
     expectedDeliveryDate: optionalText(values?.expectedDeliveryDate, 'Expected delivery'),
     trackingNumber: requiredText(values?.trackingNumber, 'Tracking number'),
     cardName: optionalText(values?.cardName, 'Card name'),
-    accountMasked: optionalText(values?.accountMasked, 'Masked account number'),
+    accountMasked: optionalText(values?.accountMasked, 'Account number'),
     approval: optionalText(values?.approval, 'Approval code'),
     transaction: optionalText(values?.transaction, 'Transaction number'),
     aid: optionalText(values?.aid, 'AID'),
@@ -329,7 +338,7 @@ export function makeReceiptData(values) {
     packageWeight,
     payment: {
       cardName: values.cardName || '',
-      accountMasked: values.accountMasked || '',
+      accountMasked: maskAccountNumber(values.accountMasked),
       approval: values.approval || '',
       transaction: values.transaction || '',
       aid: values.aid || '',

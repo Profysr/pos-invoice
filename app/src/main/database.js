@@ -847,7 +847,7 @@ export function createDatabaseStore(databasePath) {
               : null,
             optionalText(input?.trackingNumber, 'Tracking number'),
             optionalText(input?.cardName, 'Card name'),
-            optionalText(input?.accountMasked, 'Masked account number'),
+            optionalText(input?.accountMasked, 'Account number'),
             optionalText(input?.approval, 'Approval code'),
             optionalText(input?.transaction, 'Transaction number'),
             optionalText(input?.aid, 'AID'),

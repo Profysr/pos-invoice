@@ -16,7 +16,13 @@ import { SHIPPING_SERVICES } from '../../../shared/shipping-services.js'
 import { US_STATE_OPTIONS } from '../../../shared/us-states.js'
 import { CARD_PAYMENT_TYPES } from '../../../shared/invoice.js'
 
-function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, buttonLabel = 'Print' }) {
+function InvoiceForm({
+  form,
+  title = 'New receipt',
+  onPrint,
+  printing = false,
+  buttonLabel = 'Print'
+}) {
   return (
     <form
       onSubmit={(event) => event.preventDefault()}
@@ -254,7 +260,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                   <TextInput
                     label="Weight (oz)"
                     placeholder="6"
-                    description="0 to 15"
+                    // description="0 to 15"
                     inputMode="decimal"
                     style={{ flex: '1 1 110px' }}
                     key={form.key('weightOz')}
@@ -279,7 +285,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
               <Flex gap="xs" wrap="wrap">
                 <Select
                   label="Payment type"
-                  // description={'Printed as "<type> Card Remit"'}
+                  description={'Printed as "<type> Card Remit"'}
                   data={CARD_PAYMENT_TYPES}
                   allowDeselect={false}
                   required
@@ -289,6 +295,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 />
                 <TextInput
                   label="Card name"
+                  description={'Card Holder Name, e.g. John Smith"'}
                   placeholder="MasterCard"
                   style={{ flex: '1 1 180px' }}
                   key={form.key('cardName')}
@@ -296,7 +303,8 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 />
                 <TextInput
                   label="Account #"
-                  placeholder="XXXXXXXXXXXX2786"
+                  placeholder="1234567890122786"
+                  description="Masked on the receipt"
                   style={{ flex: '2 1 240px' }}
                   key={form.key('accountMasked')}
                   {...form.getInputProps('accountMasked')}
