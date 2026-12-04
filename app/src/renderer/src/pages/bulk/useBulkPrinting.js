@@ -255,15 +255,6 @@ export function useBulkPrinting(api) {
 
       let cancelled
       try {
-        const printer = await api.getPrinter()
-        if (!printer) {
-          setStatus('idle')
-          return {
-            error:
-              'No printer configured. Open Settings and configure a printer before bulk printing.'
-          }
-        }
-
         const entries = selectedValidRows.map((r) => r.entry)
         const onProgress = (outcome) => {
           setCurrentPrintingIndex(outcome.index)

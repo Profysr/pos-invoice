@@ -96,19 +96,6 @@ export function buildReceiptDocument({ receiptData, printer }) {
 }
 
 /**
- * Render the declarative receipt template into retail-print-kit ops, without
- * the document lifecycle wrapping (init/cut) that buildReceiptDocument adds.
- *
- * @param {object} receiptData - template-ready data from makeReceiptData()
- * @param {object} printer - { characterWidth, paperWidthMm }
- * @returns {import('retail-print-kit').Op[]}
- */
-export function renderReceiptTemplate(receiptData, printer) {
-  const profile = buildPrinterProfile(printer)
-  return render(RECEIPT_TEMPLATE, receiptData, profile)
-}
-
-/**
  * Sanitize text for output. Strips characters thermal printers choke on
  * (non-breaking spaces, curly quotes, control characters).
  */

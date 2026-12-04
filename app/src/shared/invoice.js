@@ -211,8 +211,7 @@ export function normalizeShippingReceiptDraft(values, id) {
     aid: optionalText(values?.aid, 'AID'),
     applicationLabel: toUpperCardText(values?.applicationLabel),
     cardType: toUpperCardText(values?.cardType),
-    paymentMethod:
-      normalizePaymentMethod(values?.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
+    paymentMethod: normalizePaymentMethod(values?.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
     ufn: optionalText(values?.ufn, 'UFN'),
     receiptNumber: optionalText(values?.receiptNumber, 'Receipt number'),
     clerk: optionalText(values?.clerk, 'Clerk'),
@@ -336,8 +335,7 @@ export function makeReceiptData(values) {
       aid: values.aid || '',
       applicationLabel: toUpperCardText(values.applicationLabel),
       cardType: toUpperCardText(values.cardType),
-      paymentMethod:
-        normalizePaymentMethod(values.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE
+      paymentMethod: normalizePaymentMethod(values.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE
     },
     receipt: {
       ufn: values.ufn || '',
@@ -381,8 +379,7 @@ export function storedShippingReceiptToDraft(invoice) {
     aid: invoice.aid || '',
     applicationLabel: toUpperCardText(invoice.applicationLabel),
     cardType: toUpperCardText(invoice.cardType),
-    paymentMethod:
-      normalizePaymentMethod(invoice.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
+    paymentMethod: normalizePaymentMethod(invoice.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
     ufn: invoice.ufn || '',
     receiptNumber: invoice.receiptNumber || '',
     clerk: invoice.clerk || ''

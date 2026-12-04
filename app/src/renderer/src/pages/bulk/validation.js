@@ -78,8 +78,11 @@ export function normalizeEntry(raw) {
   // Card brand labels are printed in uppercase.
   entry.applicationLabel = toUpperCardText(entry.applicationLabel)
   entry.cardType = toUpperCardText(entry.cardType)
-  entry.paymentMethod =
-    normalizePaymentMethod(entry.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE
+  const paymentMethod = String(entry.paymentMethod ?? '').trim()
+  // An unknown type is kept as it is so the shared rule can report it.
+  entry.paymentMethod = paymentMethod
+    ? normalizePaymentMethod(paymentMethod) || paymentMethod
+    : DEFAULT_CARD_PAYMENT_TYPE
 
   // The weight column holds both units ("14 lb 6 oz"); the form edits them
   // separately, so both are kept on the entry.

@@ -86,6 +86,27 @@ test('validates company currency before saving', (t) => {
   assert.equal(second.createdAt, first.createdAt)
 })
 
+test('validates invoice currency against ISO 4217', (t) => {
+  const { store } = createTestStore(t)
+  const invoice = {
+    id: 'invoice-currency',
+    invoiceNumber: 'INV-CUR-001',
+    invoiceDate: '2026-11-17',
+    invoiceTime: '10:30'
+  }
+  const items = [
+    { id: 'item-currency', description: 'Delivery service', quantityMilli: 1000, unitPrice: 1000 }
+  ]
+
+  // Three letters are not enough: the code has to exist in ISO 4217.
+  assert.throws(() => store.saveInvoice({ ...invoice, currency: 'ZZZ' }, items), /ISO 4217/)
+  assert.throws(() => store.saveInvoice({ ...invoice, currency: 'US' }, items), /ISO 4217/)
+  assert.throws(() => store.saveInvoice({ ...invoice, currency: 'US$' }, items), /ISO 4217/)
+
+  assert.equal(store.saveInvoice({ ...invoice, currency: 'eur' }, items).currency, 'EUR')
+  assert.equal(store.saveInvoice(invoice, items).currency, 'USD')
+})
+
 test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
   const { store } = createTestStore(t)
   const invoice = {
@@ -408,6 +429,9 @@ test('generates unique invoice numbers and updates print status', (t) => {
   const second = store.nextInvoiceNumber()
   assert.match(first, /^INV-\d{4}-\d{4}$/)
   assert.notEqual(first, second)
+  // The sequence is incremented atomically, so every call takes the next number.
+  assert.ok(first.endsWith('-0001'), first)
+  assert.ok(second.endsWith('-0002'), second)
 
   const invoice = {
     id: 'invoice-status',
@@ -540,7 +564,7 @@ test('legacy system printer rows survive migrations to version 6', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 8, 'database migrated to version 8')
+  assert.equal(store.getVersion(), 9, 'database migrated to version 9')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')

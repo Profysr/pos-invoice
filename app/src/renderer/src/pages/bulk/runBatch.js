@@ -1,3 +1,5 @@
+import { normalizePaymentMethod } from '../../../../shared/invoice.js'
+
 const DEFAULT_BATCH_NUMBER_PREFIX = 'BATCH'
 
 export function makeBatchNumber() {
@@ -51,7 +53,7 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
       aid: entry.aid || '',
       applicationLabel: entry.applicationLabel || '',
       cardType: entry.cardType || '',
-      paymentMethod: entry.paymentMethod || 'Credit',
+      paymentMethod: normalizePaymentMethod(entry.paymentMethod) || 'Credit',
       ufn: entry.ufn || '',
       receiptNumber: entry.receiptNumber || '',
       clerk: entry.clerk || ''

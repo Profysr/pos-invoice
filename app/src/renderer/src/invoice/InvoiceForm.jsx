@@ -14,7 +14,7 @@ import {
 import { IconPrinter } from '@tabler/icons-react'
 import { SHIPPING_SERVICES } from '../../../shared/shipping-services.js'
 import { US_STATE_OPTIONS } from '../../../shared/us-states.js'
-import { CARD_PAYMENT_TYPES, sanitizeMoneyInput, toUpperCardText } from '../../../shared/invoice.js'
+import { CARD_PAYMENT_TYPES } from '../../../shared/invoice.js'
 
 function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, buttonLabel = 'Print' }) {
   return (
@@ -198,9 +198,6 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 style={{ flex: '1 1 110px' }}
                 key={form.key('price')}
                 {...form.getInputProps('price')}
-                onChange={(event) =>
-                  form.setFieldValue('price', sanitizeMoneyInput(event.currentTarget.value))
-                }
               />
             </Flex>
           </section>
@@ -332,12 +329,6 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                   style={{ flex: '1 1 180px' }}
                   key={form.key('applicationLabel')}
                   {...form.getInputProps('applicationLabel')}
-                  onChange={(event) =>
-                    form.setFieldValue(
-                      'applicationLabel',
-                      toUpperCardText(event.currentTarget.value)
-                    )
-                  }
                 />
                 <TextInput
                   label="Card type"
@@ -346,9 +337,6 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                   style={{ flex: '1 1 180px' }}
                   key={form.key('cardType')}
                   {...form.getInputProps('cardType')}
-                  onChange={(event) =>
-                    form.setFieldValue('cardType', toUpperCardText(event.currentTarget.value))
-                  }
                 />
               </Flex>
             </Stack>

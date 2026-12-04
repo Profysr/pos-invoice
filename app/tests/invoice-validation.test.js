@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  RECEIPT_VALIDATORS,
-  validateReceiptValues
-} from '../src/shared/invoice-validation.js'
+import { RECEIPT_VALIDATORS, validateReceiptValues } from '../src/shared/invoice-validation.js'
 
 const VALID_VALUES = {
   date: '2026-08-10',

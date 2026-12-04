@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { renderReceiptTemplate, RECEIPT_TEMPLATE, buildPrinterProfile } from '../src/shared/receipt.js'
+import { buildReceiptDocument, RECEIPT_TEMPLATE, buildPrinterProfile } from '../src/shared/receipt.js'
 import { encodeEscPos, profiles } from 'retail-print-kit'
 import { makeReceiptData } from '../src/shared/invoice.js'
 import iconv from 'iconv-lite'
@@ -42,7 +42,7 @@ function opsText(ops) {
 }
 
 function render(receiptData, printerOverride) {
-  return renderReceiptTemplate(receiptData, printerOverride || printer)
+  return buildReceiptDocument({ receiptData, printer: printerOverride || printer }).ops
 }
 
 test('renders the full shipping receipt with all sections', () => {

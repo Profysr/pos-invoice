@@ -332,6 +332,14 @@ const ISO_4217 =
     ? new Set(Intl.supportedValuesOf('currency'))
     : new Set()
 
+// Every stored currency must be a real ISO 4217 code. The length check is only the fallback for runtimes that expose no code list.
+function currencyCode(value, field) {
+  const code = requiredText(value, field).toUpperCase()
+  const unknown = ISO_4217.size > 0 ? !ISO_4217.has(code) : !/^[A-Z]{3}$/.test(code)
+  if (unknown) throw new Error(`${code} is not a valid ISO 4217 currency code`)
+  return code
+}
+
 function nonNegativeInteger(value, field) {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new Error(`${field} must be a non-negative integer`)
@@ -539,9 +547,18 @@ export function createDatabaseStore(databasePath) {
     nextInvoiceNumber() {
       const year = new Date().getFullYear()
       const key = `invoiceNumberSequence:${year}`
-      const next = Number(store.getSetting(key) || 0) + 1
-      store.setSetting(key, String(next))
-      return `INV-${year}-${String(next).padStart(4, '0')}`
+      // One statement: the increment and the read are atomic, so two callers can never be handed the same number.
+      const row = database
+        .prepare(
+          `INSERT INTO settings (key, value, updated_at)
+           VALUES (?, '1', ?)
+           ON CONFLICT(key) DO UPDATE SET
+             value = CAST(MAX(CAST(value AS INTEGER), 0) + 1 AS TEXT),
+             updated_at = excluded.updated_at
+           RETURNING value`
+        )
+        .get(key, now())
+      return `INV-${year}-${String(Number(row.value)).padStart(4, '0')}`
     },
 
     getCompany() {
@@ -549,12 +566,7 @@ export function createDatabaseStore(databasePath) {
     },
 
     saveCompany(input) {
-      const defaultCurrency = requiredText(input?.defaultCurrency, 'Default currency').toUpperCase()
-      const unknownCurrency =
-        ISO_4217.size > 0 ? !ISO_4217.has(defaultCurrency) : !/^[A-Z]{3}$/.test(defaultCurrency)
-      if (unknownCurrency) {
-        throw new Error(`${defaultCurrency} is not a valid ISO 4217 currency code`)
-      }
+      const defaultCurrency = currencyCode(input?.defaultCurrency, 'Default currency')
       const timestamp = now()
       const existing = store.getCompany()
 
@@ -724,8 +736,7 @@ export function createDatabaseStore(databasePath) {
       const invoiceNumber = requiredText(input?.invoiceNumber, 'Invoice number')
       const invoiceDate = requiredText(input?.invoiceDate, 'Invoice date')
       const invoiceTime = requiredText(input?.invoiceTime, 'Invoice time')
-      const currency = requiredText(input?.currency ?? 'USD', 'Invoice currency').toUpperCase()
-      if (currency.length !== 3) throw new Error('Invoice currency must have three letters')
+      const currency = currencyCode(input?.currency ?? 'USD', 'Invoice currency')
       const paymentMethodInput = optionalText(input?.paymentMethod, 'Payment type')
       const paymentMethod = paymentMethodInput
         ? CARD_PAYMENT_TYPES.find((type) => type.toLowerCase() === paymentMethodInput.toLowerCase())

@@ -9,7 +9,9 @@ import {
   DEFAULT_CARD_PAYMENT_TYPE,
   makeReceiptData,
   normalizeShippingReceiptDraft,
-  storedShippingReceiptToDraft
+  sanitizeMoneyInput,
+  storedShippingReceiptToDraft,
+  toUpperCardText
 } from '../../../shared/invoice.js'
 import { RECEIPT_FIELD_LABELS, RECEIPT_VALIDATORS } from '../../../shared/invoice-validation.js'
 import { PRINT_CONFIG } from '../../../shared/paper.js'
@@ -74,6 +76,20 @@ function createInitialValues(bootstrap) {
 //   }
 // }
 
+// Fields whose value is normalized while it is typed.
+const FIELD_TRANSFORMS = {
+  price: sanitizeMoneyInput,
+  applicationLabel: toUpperCardText,
+  cardType: toUpperCardText
+}
+
+// Text inputs hand over an event, selects hand over the value itself.
+function rawFieldValue(value) {
+  return value && typeof value === 'object' && 'currentTarget' in value
+    ? value.currentTarget.value
+    : value
+}
+
 // Scroll to the first field that failed validation and focus it.
 function focusFirstInvalidField() {
   const field = document.querySelector('input[aria-invalid="true"], textarea[aria-invalid="true"]')
@@ -103,7 +119,8 @@ export function NewInvoiceEditor({
     enhanceGetInputProps: ({ inputProps, field, form: currentForm }) => ({
       ...inputProps,
       onChange: (value) => {
-        inputProps.onChange(value)
+        const transform = FIELD_TRANSFORMS[field]
+        inputProps.onChange(transform ? transform(rawFieldValue(value)) : value)
         if (currentForm.errors[field]) currentForm.validateField(field)
       }
     })
