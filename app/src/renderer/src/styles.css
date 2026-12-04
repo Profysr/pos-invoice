@@ -173,57 +173,15 @@ body {
   border-bottom: 1px solid var(--mantine-color-gray-3);
 }
 
-/* Settings modal: side-nav layout inside the single modal. */
-.settings-modal-layout {
-  display: grid;
-  grid-template-columns: 170px minmax(0, 1fr);
-  gap: 20px;
-  min-height: 280px;
-}
-
-.settings-side-nav {
+/* Settings page: a side-nav of settings sections with one section mounted at
+   a time, laid out as a white card like the other workspace panels. */
+.settings-page-layout {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  border-right: 1px solid var(--mantine-color-default-border);
-  padding-right: 12px;
-}
-
-.settings-section-area {
-  min-width: 0;
-  padding: 4px 0;
-}
-
-.settings-modal-body {
-  padding-top: 12px;
-}
-
-@media (max-width: 600px) {
-  .settings-modal-layout {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .settings-side-nav {
-    flex-direction: row;
-    border-right: none;
-    border-bottom: 1px solid var(--mantine-color-default-border);
-    padding-right: 0;
-    padding-bottom: 10px;
-  }
-
-  .settings-side-nav > * {
-    flex: 1;
-  }
-}
-
-.settings-modal-body {
-  padding: 0 !important;
-}
-
-.settings-modal-layout {
-  display: flex;
-  min-height: 420px;
+  min-height: 0;
+  background: var(--mantine-color-white);
+  border: 1px solid var(--mantine-color-gray-2);
+  border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
 }
 
 .settings-side-nav {
@@ -236,39 +194,28 @@ body {
   gap: 2px;
 }
 
-.settings-side-nav-item {
-  appearance: none;
-  border: none;
-  background: transparent;
-  text-align: left;
-  font-size: 0.85rem;
-  color: var(--mantine-color-text);
-  padding: 8px 10px;
-  border-radius: var(--mantine-radius-sm);
-  cursor: pointer;
-}
-
-.settings-side-nav-item:hover {
-  background: var(--mantine-color-gray-0);
-}
-
-.settings-side-nav-item:focus-visible {
-  outline: 2px solid var(--mantine-color-accent-6);
-  outline-offset: 1px;
-}
-
-.settings-side-nav-item-active {
-  background: var(--mantine-color-accent-0);
-  color: var(--mantine-color-accent-6);
-  font-weight: 600;
-}
-
 .settings-section-area {
   flex: 1;
   min-width: 0;
   padding: 16px 18px;
-  overflow-y: auto;
-  max-height: 60vh;
+}
+
+@media (max-width: 600px) {
+  .settings-page-layout {
+    flex-direction: column;
+  }
+
+  .settings-side-nav {
+    width: auto;
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+    padding: 8px;
+  }
+
+  .settings-side-nav > * {
+    flex: 1;
+  }
 }
 
 /* Receipt template picker: one large square card per template. The preview
