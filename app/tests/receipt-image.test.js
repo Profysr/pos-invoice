@@ -50,3 +50,19 @@ test('renderReceiptPng returns an anti-aliased 8-bit greyscale PNG of the receip
 test('renderReceiptPng rejects a missing receipt', () => {
   assert.throws(() => renderReceiptPng(null, printer), /Missing receipt data/)
 })
+
+test('the PNG uses the template stored on the receipt', () => {
+  // A reprint reproduces the layout the receipt was created with, so the
+  // receipt row is the source of truth - not the current setting.
+  const purchase = renderReceiptPng({ ...receipt, templateId: 'label-purchase-receipt' }, printer)
+  const scan = renderReceiptPng({ ...receipt, templateId: 'label-scan-receipt' }, printer)
+
+  assert.notEqual(Buffer.compare(purchase, scan), 0, 'the two layouts render differently')
+})
+
+test('a receipt whose template is gone refuses to render', () => {
+  assert.throws(
+    () => renderReceiptPng({ ...receipt, templateId: 'does-not-exist' }, printer),
+    /Receipt template "does-not-exist" is not available/
+  )
+})

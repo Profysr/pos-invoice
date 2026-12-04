@@ -4,6 +4,7 @@ import {
   DEFAULT_RECEIPT_TEMPLATE_ID,
   RECEIPT_TEMPLATES,
   getReceiptTemplate,
+  getReceiptTemplateName,
   isReceiptTemplateId
 } from '../src/shared/receipt-templates.js'
 import { buildReceiptDocument } from '../src/shared/receipt.js'
@@ -54,10 +55,23 @@ test('the default template is the one the app printed before templates became se
   assert.equal(getReceiptTemplate(undefined).id, DEFAULT_RECEIPT_TEMPLATE_ID)
 })
 
-test('an unknown template id falls back to the default instead of failing', () => {
-  assert.equal(getReceiptTemplate('does-not-exist').id, DEFAULT_RECEIPT_TEMPLATE_ID)
+test('an unknown template id is refused instead of silently changing the layout', () => {
+  // A receipt that points at a removed template must not print in another
+  // layout: the user has to choose a template in Settings first.
+  assert.throws(
+    () => getReceiptTemplate('does-not-exist'),
+    /Receipt template "does-not-exist" is not available/
+  )
   assert.equal(isReceiptTemplateId('does-not-exist'), false)
   assert.equal(isReceiptTemplateId('label-scan-receipt'), true)
+})
+
+test('the template name lookup never throws, so the History table can render', () => {
+  assert.equal(getReceiptTemplateName('label-scan-receipt'), 'Label Scan Receipt')
+  assert.equal(getReceiptTemplateName('label-purchase-receipt'), 'Label Purchase Receipt')
+  // A removed template still shows something instead of breaking the table.
+  assert.equal(getReceiptTemplateName('does-not-exist'), 'does-not-exist')
+  assert.equal(getReceiptTemplateName(''), '')
 })
 
 test('buildReceiptDocument renders the template it was given', () => {
@@ -90,8 +104,25 @@ test('the scan receipt renders without the fields it does not have yet', () => {
     templateId: 'label-scan-receipt'
   })
 
-  // shipping.acceptanceDate is not collected yet; the block must be skipped
+  // shipping.acceptanceDate is empty here; the block must be skipped
   // instead of printing a blank "Acceptance Date" section.
   assert.ok(!textOf(ops).includes('Acceptance Date'))
   assert.ok(textOf(ops).includes('9201 9903 6700 7536 4099 45'))
+})
+
+test('the scan receipt prints the acceptance date, the purchase receipt the expected delivery', () => {
+  const printer = { characterWidth: 42, paperWidthMm: 80 }
+  const data = makeReceiptData({ ...receipt, acceptanceDate: '2026-08-13' })
+
+  const scan = textOf(
+    buildReceiptDocument({ receiptData: data, printer, templateId: 'label-scan-receipt' }).ops
+  )
+  assert.ok(scan.includes('Acceptance Date'))
+  assert.ok(scan.includes('Thu 08/13/2026'))
+
+  const purchase = textOf(
+    buildReceiptDocument({ receiptData: data, printer, templateId: 'label-purchase-receipt' }).ops
+  )
+  assert.ok(purchase.includes('Expected Delivery Date'))
+  assert.ok(!purchase.includes('Acceptance Date'))
 })

@@ -55,6 +55,19 @@ test('dates and times must use the receipt formats', () => {
   assert.match(RECEIPT_VALIDATORS.time('10 am'), /h:mm/)
 })
 
+test('the acceptance date is optional but must be a real date', () => {
+  assert.equal(RECEIPT_VALIDATORS.acceptanceDate(''), null)
+  assert.equal(RECEIPT_VALIDATORS.acceptanceDate(undefined), null)
+  assert.equal(RECEIPT_VALIDATORS.acceptanceDate('2026-08-13'), null)
+  assert.match(RECEIPT_VALIDATORS.acceptanceDate('8/13/2026'), /yyyy-mm-dd/)
+  assert.match(RECEIPT_VALIDATORS.acceptanceDate('2026-02-30'), /yyyy-mm-dd/)
+})
+
+test('the sender name is no longer collected, so an empty one passes', () => {
+  assert.equal(RECEIPT_VALIDATORS.senderName, undefined)
+  assert.deepEqual(validateReceiptValues({ ...VALID_VALUES, senderName: '' }), {})
+})
+
 test('the payment type must be Credit or Debit', () => {
   assert.equal(RECEIPT_VALIDATORS.paymentMethod('Credit'), null)
   assert.equal(RECEIPT_VALIDATORS.paymentMethod('debit'), null)

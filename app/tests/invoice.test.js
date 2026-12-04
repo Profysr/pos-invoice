@@ -345,4 +345,35 @@ test('round-trips a stored receipt back into draft values', () => {
   assert.equal('insuranceAmount' in draft, false)
 })
 
+test('the stored template travels with the receipt when it is edited and printed again', () => {
+  const stored = {
+    invoiceNumber: 'INV-2026-0002',
+    invoiceDate: '2026-08-10',
+    invoiceTime: '18:06',
+    currency: 'USD',
+    trackingNumber: '9201990367007536409945',
+    subtotal: 6522,
+    templateId: 'label-scan-receipt',
+    destinationCity: 'DANBURY',
+    destinationState: 'CT',
+    destinationZip: '06810'
+  }
+
+  // Editing the receipt keeps the template it was created with, whatever the
+  // template selected in Settings is now.
+  const draft = storedShippingReceiptToDraft(stored)
+  assert.equal(draft.templateId, 'label-scan-receipt')
+
+  const payload = normalizeShippingReceiptDraft(draft, stored.id ?? 'invoice-template')
+  assert.equal(payload.invoice.templateId, 'label-scan-receipt')
+
+  // A receipt that was never given a template leaves it empty: the main
+  // process stamps the template selected in Settings when it stores it.
+  const fresh = normalizeShippingReceiptDraft(
+    { ...draft, templateId: undefined },
+    'invoice-new'
+  )
+  assert.equal(fresh.invoice.templateId, '')
+})
+
 
