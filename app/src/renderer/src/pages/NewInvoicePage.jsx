@@ -9,11 +9,10 @@ import {
   DEFAULT_CARD_PAYMENT_TYPE,
   makeReceiptData,
   normalizeShippingReceiptDraft,
-  sanitizeMoneyInput,
-  storedShippingReceiptToDraft,
-  toUpperCardText
+  storedShippingReceiptToDraft
 } from '../../../shared/invoice.js'
 import { RECEIPT_FIELD_LABELS, RECEIPT_VALIDATORS } from '../../../shared/invoice-validation.js'
+import { enhanceInputProps } from '../invoice/formEnhancers.js'
 import { PRINT_CONFIG } from '../../../shared/paper.js'
 
 function createId() {
@@ -76,20 +75,6 @@ function createInitialValues(bootstrap) {
 //   }
 // }
 
-// Fields whose value is normalized while it is typed.
-const FIELD_TRANSFORMS = {
-  price: sanitizeMoneyInput,
-  applicationLabel: toUpperCardText,
-  cardType: toUpperCardText
-}
-
-// Text inputs hand over an event, selects hand over the value itself.
-function rawFieldValue(value) {
-  return value && typeof value === 'object' && 'currentTarget' in value
-    ? value.currentTarget.value
-    : value
-}
-
 // Scroll to the first field that failed validation and focus it.
 function focusFirstInvalidField() {
   const field = document.querySelector('input[aria-invalid="true"], textarea[aria-invalid="true"]')
@@ -116,14 +101,7 @@ export function NewInvoiceEditor({
     // shows an error is re-checked on every keystroke so it clears as soon as
     // the value is fixed.
     validateInputOnBlur: true,
-    enhanceGetInputProps: ({ inputProps, field, form: currentForm }) => ({
-      ...inputProps,
-      onChange: (value) => {
-        const transform = FIELD_TRANSFORMS[field]
-        inputProps.onChange(transform ? transform(rawFieldValue(value)) : value)
-        if (currentForm.errors[field]) currentForm.validateField(field)
-      }
-    })
+    enhanceGetInputProps: enhanceInputProps
   })
 
   const [invoiceId, setInvoiceId] = useState(() => editInvoice?.id ?? createId())

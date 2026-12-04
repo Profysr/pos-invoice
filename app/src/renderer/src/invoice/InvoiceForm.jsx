@@ -69,6 +69,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <TextInput
                   label="City"
                   placeholder="Houston"
+                  description="Sender city"
                   required
                   style={{ flex: '1 1 160px' }}
                   key={form.key('senderCity')}
@@ -77,6 +78,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <Select
                   label="State"
                   data={US_STATE_OPTIONS}
+                  description="2-letter US state code"
                   searchable
                   allowDeselect={false}
                   required
@@ -160,7 +162,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 data={SHIPPING_SERVICES}
                 allowDeselect={false}
                 required
-                style={{ flex: '1 1 180px' }}
+                style={{ flex: '1 1 220px' }}
                 key={form.key('service')}
                 {...form.getInputProps('service')}
               />
@@ -168,7 +170,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 label="Date"
                 type="date"
                 required
-                style={{ flex: '1 1 140px' }}
+                style={{ flex: '1 1 220px' }}
                 key={form.key('date')}
                 {...form.getInputProps('date')}
               />
@@ -176,7 +178,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 label="Time"
                 type="time"
                 required
-                style={{ flex: '1 1 110px' }}
+                style={{ flex: '1 1 220px' }}
                 key={form.key('time')}
                 {...form.getInputProps('time')}
               />
@@ -185,7 +187,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 placeholder="9201990367007536409945"
                 description="Letters and digits only"
                 required
-                style={{ flex: '2 1 220px' }}
+                style={{ flex: '2 1 280px' }}
                 key={form.key('trackingNumber')}
                 {...form.getInputProps('trackingNumber')}
               />
@@ -195,7 +197,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 description="Up to two decimals"
                 inputMode="decimal"
                 required
-                style={{ flex: '1 1 110px' }}
+                style={{ flex: '1 1 220px' }}
                 key={form.key('price')}
                 {...form.getInputProps('price')}
               />
@@ -211,6 +213,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <TextInput
                   label="Destination city"
                   placeholder="DANBURY"
+                  description="Street Address where the package is delivered"
                   required
                   style={{ flex: '1 1 180px' }}
                   key={form.key('destCity')}
@@ -219,6 +222,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <Select
                   label="State"
                   data={US_STATE_OPTIONS}
+                  description="2-letter US state code"
                   searchable
                   allowDeselect={false}
                   required
@@ -229,7 +233,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
                 <TextInput
                   label="ZIP code"
                   placeholder="06810"
-                  description="12345 or 12345-1234"
+                  description="formats12345 or 12345-1234"
                   inputMode="numeric"
                   required
                   style={{ flex: '1 1 120px' }}
@@ -275,7 +279,7 @@ function InvoiceForm({ form, title = 'New receipt', onPrint, printing = false, b
               <Flex gap="xs" wrap="wrap">
                 <Select
                   label="Payment type"
-                  description={'Printed as "<type> Card Remit"'}
+                  // description={'Printed as "<type> Card Remit"'}
                   data={CARD_PAYMENT_TYPES}
                   allowDeselect={false}
                   required

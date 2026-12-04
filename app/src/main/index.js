@@ -31,6 +31,14 @@ function defaultPrinter() {
   return defaultPrinterProfile()
 }
 
+// The configured printer, or a clear failure when the app has none. Used by
+// every path that needs a real printer before it touches a single receipt.
+function requirePrinter() {
+  const printer = database.getPrinter('default')
+  if (!printer) throw new Error('No printer configured')
+  return printer
+}
+
 // Short description of the connection, printed on the test page.
 function printerTarget(profile) {
   if (profile.connectionType === 'network') {
@@ -235,7 +243,9 @@ function registerIpcHandlers() {
     }
   })
 
-  ipcMain.handle('printer:get', () => database.getPrinter('default') || defaultPrinter())
+  // Null means the app has no printer profile yet; the caller decides whether
+  // that is fatal (printing) or just means "use the defaults" (settings).
+  ipcMain.handle('printer:get', () => database.getPrinter('default'))
 
   ipcMain.handle('usb:list', async () => {
     const printers = await listUsbPrinters()
@@ -296,7 +306,10 @@ function registerIpcHandlers() {
         invoice: database.getInvoice(saved.id),
         print: {
           status: 'failed',
-          message
+          message,
+          // Fatal: a batch must stop here instead of saving receipt after
+          // receipt that can never be printed.
+          fatal: true
         }
       }
     }
@@ -379,12 +392,17 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:download-pdf', async (_event, payload) => {
+    // The receipt is laid out for the configured printer, so nothing is
+    // rendered before we know there is one.
+    requirePrinter()
     const { html, filename } = payload
     const pdfBuffer = await generatePdfFromHtml(html)
     return savePdfToFile(pdfBuffer, filename)
   })
 
   ipcMain.handle('batch:download-zip', async (_event, payload) => {
+    // Same for the whole batch: no receipt is rendered before the check.
+    requirePrinter()
     const { batchNumber, receipts } = payload
     const tempPdfs = []
     try {
@@ -430,15 +448,11 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
-    const printer = database.getPrinter('default')
-    if (!printer) throw new Error('No printer configured')
-    return reprintBatch({ database, batchId, printer, send: sendReceipt })
+    return reprintBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    const printer = database.getPrinter('default')
-    if (!printer) throw new Error('No printer configured')
-    return retryFailedBatch({ database, batchId, printer, send: sendReceipt })
+    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
   })
 }
 

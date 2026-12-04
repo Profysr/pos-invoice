@@ -255,6 +255,17 @@ export function useBulkPrinting(api) {
 
       let cancelled
       try {
+        // The printer is checked before the first receipt: without one, no
+        // receipt is saved and the batch stops before it starts.
+        const printer = await api.getPrinter()
+        if (!printer) {
+          setStatus('idle')
+          return {
+            error:
+              'No printer configured. Open Settings and configure a printer before bulk printing.'
+          }
+        }
+
         const entries = selectedValidRows.map((r) => r.entry)
         const onProgress = (outcome) => {
           setCurrentPrintingIndex(outcome.index)
@@ -272,6 +283,7 @@ export function useBulkPrinting(api) {
         const result = await runBatchPrint({
           api,
           entries,
+          printer,
           onCancelled: () => cancelledRef.current,
           onProgress
         })
@@ -296,6 +308,12 @@ export function useBulkPrinting(api) {
                 ? 'failed'
                 : 'partially_failed'
           setStatus(statusResult)
+        }
+        if (result.skipped > 0) {
+          const reason = result.results.at(-1)?.error || 'the printer is unavailable'
+          return {
+            error: `Batch stopped after ${result.receiptIds.length} of ${entries.length} receipts: ${reason}. ${result.skipped} receipts were not processed.`
+          }
         }
         return { cancelled }
       } catch (error) {
