@@ -211,6 +211,8 @@ Presets live in `src/shared/paper.js` and are derived on save. Dot density (8 do
 
 The on-screen preview and the ESC/POS print output originate from the same receipt operations (`src/shared/receipt.js`). All receipt layout — block order, alignment, column widths and the logo image — lives in `src/templates/*.json`, so it can be edited at the [retail-print-kit designer](https://arka162.github.io/retail-print-kit/designer/) and re-imported without touching source code. Two templates ship with the app — **Label Purchase Receipt** and **Label Scan Receipt** — and the user picks one in Settings → Receipt; `src/shared/receipt-templates.js` is the registry that maps the stored id to the layout document. Physical output cannot be guaranteed pixel-identical to a browser because browser fonts and printer fonts differ, but both outputs are generated from the same operations.
 
+The chosen template is stored on the receipt row when the receipt is created, so printing, reprinting or downloading a saved receipt again reproduces the layout it was created with — changing the setting in Settings only affects receipts created afterwards. Receipts stored before templates became selectable use **Label Purchase Receipt**. A receipt whose template is no longer in the registry refuses to print with an error instead of silently printing in a different layout.
+
 ## Test print
 
 **Save & Print** prints the receipt directly without a Windows dialog. Failed printing leaves the receipt saved with a `failed` print status and records the error in print history; successful printing records print history.
