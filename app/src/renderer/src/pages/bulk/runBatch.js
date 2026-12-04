@@ -1,4 +1,4 @@
-import { normalizePaymentMethod } from '../../../../shared/invoice.js'
+import { normalizePaymentMethod, parseMoneyToMinorUnits } from '../../../../shared/invoice.js'
 
 const DEFAULT_BATCH_NUMBER_PREFIX = 'BATCH'
 
@@ -10,7 +10,9 @@ export function makeBatchNumber() {
 // Print invoice payload construction, extracted from UI logic.
 // Fields map 1:1 to the database saveInvoice shape; optional fields default to ''.
 export function buildInvoicePayload({ entry, index, invoiceId, printer }) {
-  const price = Math.round((Number(entry.price) || 0) * 100)
+  // The shared money rules, so a bulk row and a single receipt price the same
+  // way (a price with a thousands separator included).
+  const price = parseMoneyToMinorUnits(entry.price, 'Price')
   const packageWeight = [
     entry.weightLb && `${entry.weightLb} lb`,
     entry.weightOz && `${entry.weightOz} oz`
@@ -113,12 +115,14 @@ export async function runBatchPrint({
 
     const entry = entries[i]
     const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
 
     if (onProgress) onProgress({ index: i, entry, status: 'printing', invoiceId })
 
     let result
     try {
+      // Built inside the try: a row that cannot be priced fails on its own
+      // instead of stopping the whole batch.
+      const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
       result = await api.printInvoice(payload)
     } catch (error) {
       failed++

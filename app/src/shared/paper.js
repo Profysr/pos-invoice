@@ -17,6 +17,15 @@ export function paperPreset(paperWidthMm) {
   return PAPER_PRESETS[Number(paperWidthMm)] || PRINT_CONFIG
 }
 
+// The connection types the app can print with. A legacy 'system' profile
+// (migration v4 kept those rows) is not one of them: system printing was
+// removed, so such a profile has to be set up again as LAN or USB.
+export const PRINTABLE_CONNECTION_TYPES = ['network', 'usb']
+
+export function isPrintableProfile(profile) {
+  return !!profile && PRINTABLE_CONNECTION_TYPES.includes(profile.connectionType)
+}
+
 // Complete default printer profile. The single place to change default
 // printer values (paper, connection, encoding, timeouts, …). Every consumer
 // that needs a default printer calls this instead of hardcoding the shape.

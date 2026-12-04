@@ -13,7 +13,7 @@ import { reprintBatch, retryFailedBatch } from './batch-printing.js'
 import { encodePrinterTest, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
-import { defaultPrinterProfile } from '../shared/paper.js'
+import { defaultPrinterProfile, isPrintableProfile } from '../shared/paper.js'
 
 const { autoUpdater } = updater
 let database
@@ -31,10 +31,26 @@ function defaultPrinter() {
   return defaultPrinterProfile()
 }
 
-// The configured printer, or a clear failure when the app has none. Used by
+// The stored printer profile, whatever its connection type. Used where the
+// profile only supplies the paper layout (PDF/zip export).
+function configuredPrinter() {
+  const printer = database.getPrinter('default')
+  if (!printer) throw new Error('No printer configured')
+  return printer
+}
+
+// The printer to send bytes to, or null when there is none we can drive.
+// A legacy 'system' profile counts as unconfigured: system printing was
+// removed, so such a profile has to be set up again as LAN or USB.
+function resolvePrinter(payloadPrinter) {
+  const printer = payloadPrinter ?? database.getPrinter('default')
+  return isPrintableProfile(printer) ? printer : null
+}
+
+// The printer to print with, or a clear failure when the app has none. Used by
 // every path that needs a real printer before it touches a single receipt.
 function requirePrinter() {
-  const printer = database.getPrinter('default')
+  const printer = resolvePrinter()
   if (!printer) throw new Error('No printer configured')
   return printer
 }
@@ -48,14 +64,6 @@ function printerTarget(profile) {
     return 'USB printer'
   }
   return `USB 0x${Number(profile.usbVendorId).toString(16)}:0x${Number(profile.usbProductId).toString(16)}`
-}
-
-function localDateParts(date = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0')
-  return {
-    invoiceDate: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-    invoiceTime: `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  }
 }
 
 function createWindow() {
@@ -238,7 +246,6 @@ function registerIpcHandlers() {
     return {
       company,
       printer,
-      ...localDateParts(),
       invoiceNumber: database.nextInvoiceNumber()
     }
   })
@@ -288,7 +295,7 @@ function registerIpcHandlers() {
     // The renderer fetches the printer configuration once per batch and passes it
     // along so we do not re-read SQLite on every receipt. Fall back to the stored
     // printer for single-invoice callers that do not supply one.
-    const printer = payload.printer ?? database.getPrinter('default')
+    const printer = resolvePrinter(payload.printer)
     if (!printer) {
       const message =
         'Receipt saved, but no printer is configured. Open Settings and choose a printer.'
@@ -394,7 +401,7 @@ function registerIpcHandlers() {
   ipcMain.handle('batch:download-pdf', async (_event, payload) => {
     // The receipt is laid out for the configured printer, so nothing is
     // rendered before we know there is one.
-    requirePrinter()
+    configuredPrinter()
     const { html, filename } = payload
     const pdfBuffer = await generatePdfFromHtml(html)
     return savePdfToFile(pdfBuffer, filename)
@@ -402,7 +409,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('batch:download-zip', async (_event, payload) => {
     // Same for the whole batch: no receipt is rendered before the check.
-    requirePrinter()
+    configuredPrinter()
     const { batchNumber, receipts } = payload
     const tempPdfs = []
     try {

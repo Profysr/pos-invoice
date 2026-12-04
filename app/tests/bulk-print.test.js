@@ -1,4 +1,4 @@
-import { ok, strictEqual, deepStrictEqual } from 'node:assert/strict'
+import { ok, strictEqual, deepStrictEqual, throws } from 'node:assert/strict'
 import test from 'node:test'
 import { runBatchPrint, buildInvoicePayload } from '../src/renderer/src/pages/bulk/runBatch.js'
 
@@ -100,6 +100,37 @@ test('buildInvoicePayload: rows without the optional columns default to empty st
   strictEqual(invoice.ufn, '')
   strictEqual(invoice.receiptNumber, '')
   strictEqual(invoice.clerk, '')
+})
+
+test('buildInvoicePayload: prices the row with the shared money rules', () => {
+  const { items } = buildInvoicePayload({
+    entry: { ...ENTRY, price: '1,234.56' },
+    index: 0,
+    invoiceId: 'inv-1'
+  })
+
+  strictEqual(items[0].unitPrice, 123456)
+})
+
+test('buildInvoicePayload: an unpriceable row is rejected instead of stored as zero', () => {
+  throws(
+    () => buildInvoicePayload({ entry: { ...ENTRY, price: 'abc' }, index: 0, invoiceId: 'inv-1' }),
+    /Price/
+  )
+})
+
+test('runBatchPrint: a row that cannot be priced fails on its own and the batch continues', async () => {
+  const { api, calls } = makeApi()
+
+  const result = await runBatchPrint({
+    api,
+    entries: [{ ...ENTRY, price: 'abc' }, ENTRY]
+  })
+
+  strictEqual(calls.printInvoice, 1)
+  strictEqual(result.failed, 1)
+  strictEqual(result.succeeded, 1)
+  strictEqual(result.batchId, 'batch-1')
 })
 
 test('runBatchPrint: prints each entry once, creates batch once, finalizes once', async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Alert, Box, Button, Divider, Group, NumberInput, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { PRINT_CONFIG } from '../../../../shared/paper.js'
+import { PRINTABLE_CONNECTION_TYPES, PRINT_CONFIG } from '../../../../shared/paper.js'
 import { PRINTER_VENDORS } from '../../../../shared/printer-vendors.js'
 
 /**
@@ -28,7 +28,11 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
     mode: 'uncontrolled',
     initialValues: {
       name: initialData.name || 'Counter Printer',
-      connectionType: initialData.connectionType || 'network',
+      // A legacy profile ('system') can no longer print: start on LAN so the
+      // profile can be saved again.
+      connectionType: PRINTABLE_CONNECTION_TYPES.includes(initialData.connectionType)
+        ? initialData.connectionType
+        : 'network',
       networkHost: initialData.networkHost || '',
       networkPort: Number(initialData.networkPort) || 9100,
       usbVendorId: initialData.usbVendorId ?? null,
