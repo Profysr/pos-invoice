@@ -17,3 +17,5 @@ printer.text('Thanks!');
 const html = printer.toHtml();          // -> print this from a headless browser
 Then use Puppeteer/Playwright (page.pdf({ format: 'A4' })) or a headless Chrome CLI to produce the PDF. Alternatively, opsToPng() gives you a bitmap you can embed in a PDF you assemble yourself.
 Caveat worth knowing: the HTML preview is explicitly documented as "not byte-exact with any printer" — it's a visual approximation (it models columns, styles and alignment, but not the printer's exact glyph rendering). For a PDF that a customer expects to match the paper receipt, the PNG rasterizer output is actually the closer match, since it models the real dot grid.
+
+Outcome in this app: the receipt exports (single receipt and ZIP) use `opsToPng()` in the Electron main process (`src/main/receipt-image.js`). It is not in the `retail-print-kit/browser` build, so the renderer sends the receipt and main renders the image.

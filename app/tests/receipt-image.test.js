@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { renderReceiptPng } from '../src/main/receipt-image.js'
+
+const receipt = {
+  senderName: 'DE MOSS',
+  senderStreet: '5800 Corporate Dr',
+  senderCity: 'Houston',
+  senderState: 'TX',
+  senderZip: '77036',
+  invoiceDate: '2026-08-10',
+  invoiceTime: '18:06',
+  trackingNumber: '9201990367007536409945',
+  subtotal: 6522,
+  shippingService: 'Prepaid Mail',
+  expectedDeliveryDate: '2026-08-13',
+  destinationCity: 'DANBURY',
+  destinationState: 'CT',
+  destinationZip: '06810',
+  currency: 'USD',
+  cardName: 'MasterCard',
+  accountMasked: 'XXXXXXXXXXXX2786',
+  approval: '89905P',
+  transaction: '614',
+  aid: 'A0000000041010',
+  applicationLabel: 'MASTERCARD',
+  cardType: 'MASTERCARD',
+  ufn: '055445-0660',
+  receiptNumber: '840-59560144-1-8467728-2',
+  clerk: '09'
+}
+
+const printer = { characterWidth: 42, paperWidthMm: 80, printableWidthMm: 72, dotDensity: 8 }
+
+test('renderReceiptPng returns a 1-bit PNG of the receipt', () => {
+  const png = renderReceiptPng(receipt, printer)
+
+  assert.deepEqual(
+    [...png.subarray(0, 8)],
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    'PNG signature'
+  )
+  assert.equal(png.subarray(24, 26)[0], 1, 'one bit per pixel')
+  assert.equal(png.subarray(24, 26)[1], 0, 'greyscale without colour')
+  assert.ok(png.length > 1000, 'receipt has content')
+})
+
+test('renderReceiptPng rejects a missing receipt', () => {
+  assert.throws(() => renderReceiptPng(null, printer), /Missing receipt data/)
+})

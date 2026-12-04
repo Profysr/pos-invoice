@@ -123,6 +123,12 @@ For large batches, including 600 receipts, use pagination or efficient loading r
 
 ## 5. PDF & ZIP Export
 
+> **Implementation note (Dec 2026):** exports are PNG, not PDF. The receipts are
+> rasterized in the main process with `retail-print-kit`'s `opsToPng()`, so the
+> downloaded image matches the dot grid the printer produces. Electron's
+> `webContents.printToPDF()` is no longer used. The ZIP contains one PNG per
+> receipt; there is no batch summary file.
+
 ### Combined PDF
 
 Allow users to download all receipts belonging to a selected batch as one combined PDF.

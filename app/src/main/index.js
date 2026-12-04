@@ -1,7 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import { promises as fs, createWriteStream } from 'node:fs'
 import archiver from 'archiver'
 // electron-updater is CommonJS: the named `autoUpdater` export is not visible
@@ -13,13 +12,13 @@ import { reprintBatch, retryFailedBatch } from './batch-printing.js'
 import { encodePrinterTest, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
+import { renderReceiptPng } from './receipt-image.js'
 import { defaultPrinterProfile, isPrintableProfile } from '../shared/paper.js'
 
 const { autoUpdater } = updater
 let database
 let paths
 let mainWindow
-let pdfWindow = null
 
 function defaultCompany() {
   return {
@@ -32,7 +31,7 @@ function defaultPrinter() {
 }
 
 // The stored printer profile, whatever its connection type. Used where the
-// profile only supplies the paper layout (PDF/zip export).
+// profile only supplies the paper layout (PNG/zip export).
 function configuredPrinter() {
   const printer = database.getPrinter('default')
   if (!printer) throw new Error('No printer configured')
@@ -111,71 +110,13 @@ function createWindow() {
   }
 }
 
-function ensurePdfWindow() {
-  if (!pdfWindow) {
-    pdfWindow = new BrowserWindow({
-      show: false,
-      webPreferences: {
-        preload: join(__dirname, '../preload/index.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
-      }
-    })
-  }
-  return pdfWindow
-}
-
-async function renderPdfFromHtml(html) {
-  const win = ensurePdfWindow()
-  const tempHtml = join(tmpdir(), `receipt-${randomUUID()}.html`)
-  await fs.writeFile(tempHtml, html)
-
-  await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('PDF generation timeout')), 30000)
-    const handler = () => {
-      win.webContents.removeListener('did-finish-load', handler)
-      clearTimeout(timeout)
-      resolve()
-    }
-    win.webContents.once('did-finish-load', handler)
-    win.webContents.loadFile(tempHtml).catch((err) => {
-      win.webContents.removeListener('did-finish-load', handler)
-      clearTimeout(timeout)
-      reject(err)
-    })
-  })
-
-  const pdfBuffer = await win.webContents.printToPDF({
-    printBackground: true,
-    landscape: false,
-    margins: { top: 0, bottom: 0, left: 0, right: 0 },
-    scale: 1,
-    preferCSSPageSize: true,
-    displayHeaderFooter: false
-  })
-
-  await fs.unlink(tempHtml).catch(() => {})
-  return pdfBuffer
-}
-
-// Serialize PDF jobs: the hidden window has a single navigation and a
-// single-shot load handler, so overlapping calls would print each other's
-// content. A failed job rejects its caller but never stalls the queue.
-let pdfQueue = Promise.resolve()
-function generatePdfFromHtml(html) {
-  const job = pdfQueue.then(() => renderPdfFromHtml(html))
-  pdfQueue = job.catch(() => {})
-  return job
-}
-
-async function savePdfToFile(pdfBuffer, defaultName) {
+async function savePngToFile(pngBuffer, defaultName) {
   const result = await dialog.showSaveDialog({
     defaultPath: defaultName,
-    filters: [{ name: 'PDF Files', extensions: ['pdf'] }]
+    filters: [{ name: 'PNG Files', extensions: ['png'] }]
   })
   if (result.canceled) return { canceled: true }
-  await fs.writeFile(result.filePath, pdfBuffer)
+  await fs.writeFile(result.filePath, pngBuffer)
   return { ok: true, path: result.filePath }
 }
 
@@ -412,66 +353,61 @@ function registerIpcHandlers() {
     return database.updateBatchProgress(batchId, status, successfulPrints, failedPrints)
   })
 
-  ipcMain.handle('receipt:generate-pdf', async (_event, payload) => {
-    const { html } = payload
-    const pdfBuffer = await generatePdfFromHtml(html)
-    return { ok: true, pdfData: pdfBuffer.toString('base64') }
+  ipcMain.handle('receipt:generate-png', async (_event, payload) => {
+    const printer = configuredPrinter()
+    const pngBuffer = renderReceiptPng(payload?.receipt, printer)
+    return { ok: true, pngData: pngBuffer.toString('base64') }
   })
 
-  ipcMain.handle('batch:download-pdf', async (_event, payload) => {
+  ipcMain.handle('batch:download-png', async (_event, payload) => {
     // The receipt is laid out for the configured printer, so nothing is
     // rendered before we know there is one.
-    configuredPrinter()
-    const { html, filename } = payload
-    const pdfBuffer = await generatePdfFromHtml(html)
-    return savePdfToFile(pdfBuffer, filename)
+    const printer = configuredPrinter()
+    const { receipt, filename } = payload
+    const pngBuffer = renderReceiptPng(receipt, printer)
+    return savePngToFile(pngBuffer, filename)
   })
 
   ipcMain.handle('batch:download-zip', async (_event, payload) => {
     // Same for the whole batch: no receipt is rendered before the check.
-    configuredPrinter()
+    const printer = configuredPrinter()
     const { batchNumber, receipts } = payload
-    const tempPdfs = []
+    if (!Array.isArray(receipts)) {
+      throw new Error('Malformed batch payload: expected { batchNumber, receipts }')
+    }
+
+    // Rendered up front so a cancelled dialog never leaves a half-written
+    // archive behind.
+    const images = receipts.map((receipt) => ({
+      name: receipt.filename,
+      png: renderReceiptPng(receipt.receipt, printer)
+    }))
+
+    const result = await dialog.showSaveDialog({
+      defaultPath: `${batchNumber}.zip`,
+      filters: [{ name: 'ZIP Files', extensions: ['zip'] }]
+    })
+    if (result.canceled) return { canceled: true }
+
+    const output = createWriteStream(result.filePath)
+    const archive = archiver('zip', { zlib: { level: 9 } })
     try {
-      for (const receipt of receipts) {
-        const pdfBuffer = await generatePdfFromHtml(receipt.html)
-        const tempPdfPath = join(tmpdir(), `receipt-${receipt.receiptId}-${randomUUID()}.pdf`)
-        await fs.writeFile(tempPdfPath, pdfBuffer)
-        tempPdfs.push({ path: tempPdfPath, name: receipt.filename })
-      }
-
-      const zipPath = join(tmpdir(), `batch-${randomUUID()}.zip`)
-      const output = createWriteStream(zipPath)
-      const archive = archiver('zip', { zlib: { level: 9 } })
-
       await new Promise((resolve, reject) => {
         output.on('close', resolve)
+        output.on('error', reject)
         archive.on('error', reject)
         archive.pipe(output)
-        for (const pdf of tempPdfs) {
-          archive.file(pdf.path, { name: pdf.name })
+        for (const image of images) {
+          archive.append(image.png, { name: image.name })
         }
         archive.finalize()
       })
-
-      const result = await dialog.showSaveDialog({
-        defaultPath: `${batchNumber}.zip`,
-        filters: [{ name: 'ZIP Files', extensions: ['zip'] }]
-      })
-
-      if (result.canceled) {
-        await fs.unlink(zipPath).catch(() => {})
-        return { canceled: true }
-      }
-
-      await fs.copyFile(zipPath, result.filePath)
-      await fs.unlink(zipPath).catch(() => {})
-      return { ok: true, path: result.filePath }
-    } finally {
-      for (const pdf of tempPdfs) {
-        await fs.unlink(pdf.path).catch(() => {})
-      }
+    } catch (error) {
+      // A partial archive is worse than none.
+      await fs.unlink(result.filePath).catch(() => {})
+      throw error
     }
+    return { ok: true, path: result.filePath }
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
