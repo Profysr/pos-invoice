@@ -1,4 +1,5 @@
 import { normalizePaymentMethod, parseMoneyToMinorUnits } from '../../../../shared/invoice.js'
+import { isPrintableProfile } from '../../../../shared/paper.js'
 
 const DEFAULT_BATCH_NUMBER_PREFIX = 'BATCH'
 
@@ -79,6 +80,19 @@ function isPrintResult(result) {
 }
 
 /**
+ * The printer profile the app currently has configured, or null when there is
+ * none we can print with.
+ *
+ * The profile is re-read before every receipt: a batch can run for minutes and
+ * the printer may be reconfigured or removed in Settings while it runs.
+ */
+async function readConfiguredPrinter(api, fallback) {
+  if (typeof api?.getPrinter !== 'function') return fallback
+  const profile = await api.getPrinter()
+  return isPrintableProfile(profile) ? profile : null
+}
+
+/**
  * Pure batch runner: no React, no UI.
  *
  * Execution order (FK-safe: receipt_id -> invoices.id requires invoices to exist
@@ -87,12 +101,14 @@ function isPrintResult(result) {
  *   2. createBatch once with all ids (batch_receipts links created here)
  *   3. updateBatchProgress once to finalize batch status
  *
- * Returns { succeeded, failed, skipped, receiptIds, results, cancelled, batchId }.
+ * Returns { succeeded, failed, skipped, receiptIds, results, cancelled, batchId,
+ * stopped, stopMessage }.
  * `api` must implement printInvoice(payload), createBatch({batchNumber, receiptIds}),
  * updateBatchProgress({batchId, status, successfulPrints, failedPrints}).
  * `onCancelled` is a cooperative flag the runner checks between receipts.
- * A fatal print result (no printer configured) stops the run: the remaining
- * receipts are never saved, and `skipped` counts them.
+ * A printer that is no longer configured, or a fatal print result (the printer
+ * could not be reached), stops the run: the remaining receipts are never saved,
+ * `skipped` counts them and `stopped` says why.
  */
 export async function runBatchPrint({
   api,
@@ -106,11 +122,31 @@ export async function runBatchPrint({
   let succeeded = 0
   let failed = 0
   let skipped = 0
+  let stopped = null // 'printer-not-configured' | 'printer-unreachable'
+  let stopMessage = ''
 
   // 1. Save + print each invoice sequentially (printInvoice saves + prints atomically).
   for (let i = 0; i < entries.length; i++) {
     if (onCancelled()) {
-      return { succeeded, failed, skipped, receiptIds, results, cancelled: true, batchId: null }
+      return { succeeded, failed, skipped, receiptIds, results, cancelled: true, batchId: null, stopped, stopMessage }
+    }
+
+    // The printer is checked before every receipt: without one, no receipt is
+    // saved and the batch stops where it is.
+    let activePrinter
+    try {
+      activePrinter = await readConfiguredPrinter(api, printer)
+    } catch (error) {
+      stopped = 'printer-not-configured'
+      stopMessage = `The printer could not be read: ${error instanceof Error ? error.message : String(error)}`
+      skipped = entries.length - i
+      break
+    }
+    if (!activePrinter) {
+      stopped = 'printer-not-configured'
+      stopMessage = 'The printer is no longer configured. Open Settings and configure your printer.'
+      skipped = entries.length - i
+      break
     }
 
     const entry = entries[i]
@@ -122,7 +158,7 @@ export async function runBatchPrint({
     try {
       // Built inside the try: a row that cannot be priced fails on its own
       // instead of stopping the whole batch.
-      const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
+      const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer: activePrinter })
       result = await api.printInvoice(payload)
     } catch (error) {
       failed++
@@ -152,13 +188,15 @@ export async function runBatchPrint({
     if (result.print.fatal) {
       // The printer is gone: stop here instead of saving receipt after receipt
       // that can never be printed.
+      stopped = 'printer-unreachable'
+      stopMessage = result.print.message
       skipped = entries.length - i - 1
       break
     }
   }
 
   if (receiptIds.length === 0) {
-    return { succeeded: 0, failed, skipped, receiptIds, results, cancelled: false, batchId: null }
+    return { succeeded: 0, failed, skipped, receiptIds, results, cancelled: false, batchId: null, stopped, stopMessage }
   }
 
   // 2. Create batch record once, after all invoices exist.
@@ -175,7 +213,7 @@ export async function runBatchPrint({
     failedPrints: failed
   })
 
-  return { succeeded, failed, skipped, receiptIds, results, cancelled: false, batchId: batch.id, batchNumber }
+  return { succeeded, failed, skipped, receiptIds, results, cancelled: false, batchId: batch.id, batchNumber, stopped, stopMessage }
 }
 
 /**

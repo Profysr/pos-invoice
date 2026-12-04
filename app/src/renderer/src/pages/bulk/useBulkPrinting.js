@@ -24,6 +24,9 @@ export function useBulkPrinting(api) {
   // --- Edit state: row being edited via the invoice form modal ---
   const [editingRowNumber, setEditingRowNumber] = useState(null)
 
+  // True while the file is read and validated: the table is not ready yet.
+  const [processing, setProcessing] = useState(false)
+
   // --- Printing lifecycle state ---
   const [status, setStatus] = useState('idle') // idle | printing | completed | failed | partially_failed
   const [currentReceipt, setCurrentReceipt] = useState(0)
@@ -78,37 +81,42 @@ export function useBulkPrinting(api) {
 
   const processFile = useCallback(
     async (file) => {
-      let parsedResult
+      setProcessing(true)
       try {
-        if (isSpreadsheet(file.name)) {
-          const buffer = await file.arrayBuffer()
-          parsedResult = await api.parseSpreadsheet(buffer)
-        } else {
-          parsedResult = parseCsv(await file.text())
+        let parsedResult
+        try {
+          if (isSpreadsheet(file.name)) {
+            const buffer = await file.arrayBuffer()
+            parsedResult = await api.parseSpreadsheet(buffer)
+          } else {
+            parsedResult = parseCsv(await file.text())
+          }
+        } catch (error) {
+          setParsed({ headers: [], rows: [] })
+          setValidation({
+            valid: false,
+            errors: [error instanceof Error ? error.message : String(error)],
+            warnings: [],
+            rows: [],
+            truncated: false
+          })
+          setSelectedRowNumbers(new Set())
+          return
         }
-      } catch (error) {
-        setParsed({ headers: [], rows: [] })
-        setValidation({
-          valid: false,
-          errors: [error instanceof Error ? error.message : String(error)],
-          warnings: [],
-          rows: [],
-          truncated: false
-        })
-        setSelectedRowNumbers(new Set())
-        return
-      }
 
-      setParsed(parsedResult)
+        setParsed(parsedResult)
 
-      const validationResult = validateCsvImport(parsedResult)
-      setValidation(validationResult)
+        const validationResult = validateCsvImport(parsedResult)
+        setValidation(validationResult)
 
-      if (validationResult.valid) {
-        const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
-        setSelectedRowNumbers(allRowNumbers)
-      } else {
-        setSelectedRowNumbers(new Set())
+        if (validationResult.valid) {
+          const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
+          setSelectedRowNumbers(allRowNumbers)
+        } else {
+          setSelectedRowNumbers(new Set())
+        }
+      } finally {
+        setProcessing(false)
       }
     },
     [api]
@@ -264,7 +272,8 @@ export function useBulkPrinting(api) {
           setStatus('idle')
           return {
             error:
-              'No printer configured. Open Settings and configure a printer before bulk printing.'
+              'No printer configured. Open Settings and configure a printer before bulk printing.',
+            reason: 'printer-not-configured'
           }
         }
 
@@ -311,10 +320,20 @@ export function useBulkPrinting(api) {
                 : 'partially_failed'
           setStatus(statusResult)
         }
-        if (result.skipped > 0) {
-          const reason = result.results.at(-1)?.error || 'the printer is unavailable'
+        if (result.stopped) {
+          // The printer went away mid-batch: the remaining receipts are not
+          // saved and the user is told to check the printer in Settings.
+          const reason = result.stopMessage || 'the printer is unavailable'
+          const processed = result.receiptIds.length
           return {
-            error: `Batch stopped after ${result.receiptIds.length} of ${entries.length} receipts: ${reason}. ${result.skipped} receipts were not processed.`
+            error:
+              processed === 0
+                ? `${reason} ${result.skipped} receipts were not processed.`
+                : `Batch stopped after ${processed} of ${entries.length} receipts: ${reason}. ${result.skipped} receipts were not processed.`,
+            reason:
+              result.stopped === 'printer-not-configured'
+                ? 'printer-not-configured'
+                : 'printer-disconnected'
           }
         }
         return { cancelled }
@@ -414,6 +433,7 @@ export function useBulkPrinting(api) {
     canPrint,
     // Edit side
     editingRowNumber,
+    processing,
     // Printing side
     status,
     currentReceipt,

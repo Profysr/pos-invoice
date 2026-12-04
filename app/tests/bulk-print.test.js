@@ -21,7 +21,8 @@ const ENTRY = {
 
 function makeApi({
   printResults = [],
-  createBatchResult = { id: 'batch-1', batchNumber: 'BATCH-123' }
+  createBatchResult = { id: 'batch-1', batchNumber: 'BATCH-123' },
+  printerProfile = { id: 'printer-1', name: 'Test Printer', connectionType: 'network' }
 } = {}) {
   const calls = { getPrinter: 0, printInvoice: 0, createBatch: 0, updateBatchProgress: 0, payloads: [] }
   let printIndex = 0
@@ -29,7 +30,7 @@ function makeApi({
   const api = {
     getPrinter: async () => {
       calls.getPrinter++
-      return { id: 'printer-1', name: 'Test Printer', connectionType: 'network' }
+      return printerProfile
     },
     printInvoice: async (payload) => {
       calls.printInvoice++
@@ -53,7 +54,7 @@ function makeApi({
       return true
     }
   }
-  return { api, calls }
+  return { api, calls, printerProfile }
 }
 
 test('buildInvoicePayload: carries the payment and receipt details of the row', () => {
@@ -245,14 +246,13 @@ test('runBatchPrint: printInvoice throwing is counted as failure, continues', as
 })
 
 test('runBatchPrint: sends the printer with every receipt', async () => {
-  const { api, calls } = makeApi()
-  const printer = { id: 'printer-1', name: 'Test Printer', connectionType: 'network' }
+  const { api, calls, printerProfile } = makeApi()
 
-  await runBatchPrint({ api, entries: [ENTRY, ENTRY], printer })
+  await runBatchPrint({ api, entries: [ENTRY, ENTRY], printer: printerProfile })
 
   strictEqual(calls.payloads.length, 2)
-  strictEqual(calls.payloads[0].printer, printer)
-  strictEqual(calls.payloads[1].printer, printer)
+  strictEqual(calls.payloads[0].printer, printerProfile)
+  strictEqual(calls.payloads[1].printer, printerProfile)
 })
 
 test('runBatchPrint: a fatal result stops the batch and skips the rest', async () => {
@@ -270,7 +270,34 @@ test('runBatchPrint: a fatal result stops the batch and skips the rest', async (
   strictEqual(calls.printInvoice, 1) // the remaining receipts are never printed
   strictEqual(result.failed, 1)
   strictEqual(result.skipped, 2)
+  strictEqual(result.stopped, 'printer-unreachable')
+  strictEqual(result.stopMessage, 'No printer configured')
   deepStrictEqual(result.receiptIds, ['inv-1'])
+})
+
+test('runBatchPrint: a printer that disappears mid-batch stops before the next receipt', async () => {
+  const { api, calls } = makeApi()
+  // The printer is there for the first receipt and gone afterwards.
+  api.getPrinter = async () => {
+    calls.getPrinter++
+    return calls.getPrinter === 1 ? { id: 'printer-1', connectionType: 'network' } : null
+  }
+
+  const result = await runBatchPrint({ api, entries: [ENTRY, ENTRY, ENTRY] })
+
+  strictEqual(calls.printInvoice, 1) // the second receipt is never saved
+  strictEqual(result.stopped, 'printer-not-configured')
+  strictEqual(result.skipped, 2)
+  strictEqual(result.receiptIds.length, 1) // the receipt that did print stays in the batch
+  ok(/no longer configured/i.test(result.stopMessage))
+})
+
+test('runBatchPrint: the printer is checked before every receipt', async () => {
+  const { api, calls } = makeApi()
+
+  await runBatchPrint({ api, entries: [ENTRY, ENTRY, ENTRY] })
+
+  strictEqual(calls.getPrinter, 3)
 })
 
 test('runBatchPrint: empty entries returns early, no batch created', async () => {

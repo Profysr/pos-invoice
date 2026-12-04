@@ -26,9 +26,7 @@ export function isPrintableProfile(profile) {
   return !!profile && PRINTABLE_CONNECTION_TYPES.includes(profile.connectionType)
 }
 
-// Complete default printer profile. The single place to change default
-// printer values (paper, connection, encoding, timeouts, …). Every consumer
-// that needs a default printer calls this instead of hardcoding the shape.
+// Complete default printer profile. The single place to change default printer values (paper, connection, encoding, timeouts, …). Every consumer that needs a default printer calls this instead of hardcoding the shape.
 export function defaultPrinterProfile() {
   return {
     id: 'default',
@@ -38,11 +36,11 @@ export function defaultPrinterProfile() {
     networkPort: 9100,
     systemPrinterName: '',
     ...PRINT_CONFIG,
-    dotDensity: 8,
+    // dotDensity: 8,
     encoding: 'CP437',
-    cutAfterPrint: true,
-    partialCut: false,
-    feedLinesAfterPrint: 2,
+    // cutAfterPrint: true,
+    // partialCut: false,
+    // feedLinesAfterPrint: 2,
     timeoutMs: 5000
   }
 }

@@ -303,7 +303,11 @@ function registerIpcHandlers() {
         }
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const reason = error instanceof Error ? error.message : String(error)
+      // The printer could not be reached (offline, unplugged, wrong address).
+      // Fatal for a batch: it stops instead of saving receipt after receipt
+      // that can never be printed.
+      const message = `Printer could not be reached: ${reason}. Check the printer in Settings.`
       database.recordPrintResult({
         id: randomUUID(),
         invoiceId: saved.id,
@@ -319,7 +323,8 @@ function registerIpcHandlers() {
         print: {
           status: 'failed',
           message,
-          printerName: printer.name
+          printerName: printer.name,
+          fatal: true
         }
       }
     }
