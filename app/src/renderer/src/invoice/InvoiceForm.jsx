@@ -11,10 +11,318 @@ import {
   TextInput,
   Title
 } from '@mantine/core'
+import { Fragment } from 'react'
 import { IconPrinter } from '@tabler/icons-react'
 import { SHIPPING_SERVICES } from '../../../shared/shipping-services.js'
 import { US_STATE_OPTIONS } from '../../../shared/us-states.js'
 import { CARD_PAYMENT_TYPES } from '../../../shared/invoice.js'
+
+// Descriptions are kept in the field config for reference but are not rendered yet.
+const SHOW_DESCRIPTIONS = false
+
+// Strips non-digits and truncates; used by the disabled shipping-contact fields.
+const digitsOnly = (value, max) => value.replace(/\D/g, '').slice(0, max)
+
+const FIELDS = {
+  senderName: {
+    label: 'Sender name',
+    placeholder: 'DE MOSS',
+    required: true,
+    style: { flex: '1 1 200px' }
+  },
+  senderStreet: {
+    label: 'Street address',
+    placeholder: '5800 Corporate Dr',
+    required: true,
+    style: { flex: '2 1 240px' }
+  },
+  senderCity: {
+    label: 'City',
+    placeholder: 'Houston',
+    description: 'Sender city',
+    required: true,
+    style: { flex: '1 1 160px' }
+  },
+  senderState: {
+    component: Select,
+    label: 'State',
+    data: US_STATE_OPTIONS,
+    description: '2-letter US state code',
+    searchable: true,
+    allowDeselect: false,
+    required: true,
+    style: { flex: '1 1 180px' }
+  },
+  senderZip: {
+    label: 'ZIP code',
+    placeholder: '77036',
+    description: '12345 or 12345-1234',
+    inputMode: 'numeric',
+    required: true,
+    style: { flex: '1 1 120px' }
+  },
+  senderContactArea: {
+    label: 'Area code',
+    placeholder: '800',
+    inputMode: 'numeric',
+    maxLength: 3,
+    style: { flex: '1 1 100px' },
+    onChange: (form) => (event) =>
+      form.setFieldValue('senderContactArea', digitsOnly(event.currentTarget.value, 3))
+  },
+  senderContactPrefix: {
+    label: 'Prefix',
+    placeholder: '275',
+    inputMode: 'numeric',
+    maxLength: 3,
+    style: { flex: '1 1 100px' },
+    onChange: (form) => (event) =>
+      form.setFieldValue('senderContactPrefix', digitsOnly(event.currentTarget.value, 3))
+  },
+  senderContactLine: {
+    label: 'Line number',
+    placeholder: '8777',
+    inputMode: 'numeric',
+    maxLength: 4,
+    style: { flex: '1 1 120px' },
+    onChange: (form) => (event) =>
+      form.setFieldValue('senderContactLine', digitsOnly(event.currentTarget.value, 4))
+  },
+  service: {
+    component: Select,
+    label: 'Service',
+    data: SHIPPING_SERVICES,
+    allowDeselect: false,
+    required: true,
+    style: { flex: '1 1 220px' }
+  },
+  date: {
+    label: 'Date',
+    type: 'date',
+    required: true,
+    style: { flex: '1 1 220px' }
+  },
+  time: {
+    label: 'Time',
+    type: 'time',
+    required: true,
+    style: { flex: '1 1 220px' }
+  },
+  trackingNumber: {
+    label: 'Tracking number',
+    placeholder: '9201990367007536409945',
+    description: 'Letters and digits only',
+    required: true,
+    style: { flex: '2 1 280px' }
+  },
+  price: {
+    label: 'Price',
+    placeholder: '65.22',
+    description: 'Up to two decimals',
+    inputMode: 'decimal',
+    required: true,
+    style: { flex: '1 1 220px' }
+  },
+  destCity: {
+    label: 'Destination city',
+    placeholder: 'DANBURY',
+    description: 'Street Address where the package is delivered',
+    required: true,
+    style: { flex: '1 1 180px' }
+  },
+  destState: {
+    component: Select,
+    label: 'State',
+    data: US_STATE_OPTIONS,
+    description: '2-letter US state code',
+    searchable: true,
+    allowDeselect: false,
+    required: true,
+    style: { flex: '1 1 180px' }
+  },
+  destZip: {
+    label: 'ZIP code',
+    placeholder: '06810',
+    description: 'formats12345 or 12345-1234',
+    inputMode: 'numeric',
+    required: true,
+    style: { flex: '1 1 120px' }
+  },
+  weightLb: {
+    label: 'Weight (lb)',
+    placeholder: '14',
+    inputMode: 'numeric',
+    style: { flex: '1 1 100px' }
+  },
+  weightOz: {
+    label: 'Weight (oz)',
+    placeholder: '6',
+    description: '0 to 15',
+    inputMode: 'decimal',
+    style: { flex: '1 1 110px' }
+  },
+  expectedDeliveryDate: {
+    label: 'Expected delivery',
+    type: 'date'
+  },
+  paymentMethod: {
+    component: Select,
+    label: 'Payment type',
+    description: 'Printed as "<type> Card Remit"',
+    data: CARD_PAYMENT_TYPES,
+    allowDeselect: false,
+    required: true,
+    style: { flex: '1 1 160px' }
+  },
+  cardName: {
+    label: 'Card name',
+    description: 'Card Holder Name, e.g. John Smith"',
+    placeholder: 'MasterCard',
+    style: { flex: '1 1 180px' }
+  },
+  accountMasked: {
+    label: 'Account #',
+    placeholder: '1234567890122786',
+    description: 'Masked on the receipt',
+    style: { flex: '2 1 240px' }
+  },
+  approval: {
+    label: 'Approval #',
+    placeholder: '89905P',
+    style: { flex: '1 1 140px' }
+  },
+  transaction: {
+    label: 'Transaction #',
+    placeholder: '614',
+    style: { flex: '1 1 120px' }
+  },
+  aid: {
+    label: 'AID',
+    placeholder: 'A0000000041010',
+    style: { flex: '2 1 220px' }
+  },
+  applicationLabel: {
+    label: 'Application label',
+    placeholder: 'MASTERCARD',
+    description: 'Stored in uppercase',
+    style: { flex: '1 1 180px' }
+  },
+  cardType: {
+    label: 'Card type',
+    placeholder: 'MASTERCARD',
+    description: 'Stored in uppercase',
+    style: { flex: '1 1 180px' }
+  },
+  ufn: {
+    label: 'UFN',
+    placeholder: '055445-0660',
+    style: { flex: '1 1 160px' }
+  },
+  receiptNumber: {
+    label: 'Receipt #',
+    placeholder: '840-59560144-1-8467728-2',
+    style: { flex: '2 1 240px' }
+  },
+  clerk: {
+    label: 'Clerk',
+    placeholder: '09',
+    style: { flex: '1 1 100px' }
+  }
+}
+
+const SECTIONS = [
+  {
+    title: 'Sender Address',
+    className: 'form-section',
+    titleClassName: 'form-section-title',
+    stack: {},
+    blocks: [
+      { type: 'row', fields: ['senderName', 'senderStreet'] },
+      { type: 'row', fields: ['senderCity', 'senderState', 'senderZip'] },
+      {
+        // The sender phone is no longer printed: the receipt shows a hardcoded
+        // www.usps.com in its place. Set disabled: false to restore the fields.
+        type: 'fieldset',
+        legend: 'Shipping contact (optional)',
+        variant: 'default',
+        disabled: true,
+        fields: ['senderContactArea', 'senderContactPrefix', 'senderContactLine']
+      }
+    ]
+  },
+  {
+    title: 'Shipment',
+    className: 'form-section',
+    titleClassName: 'form-section-title',
+    blocks: [{ type: 'row', fields: ['service', 'date', 'time', 'trackingNumber', 'price'] }]
+  },
+  {
+    title: 'Destination & Package',
+    className: 'form-section',
+    titleClassName: 'form-section-title',
+    stack: {},
+    blocks: [
+      { type: 'row', fields: ['destCity', 'destState', 'destZip'] },
+      {
+        type: 'fieldset',
+        legend: 'Package weight (optional)',
+        variant: 'default',
+        fields: ['weightLb', 'weightOz']
+      },
+      { type: 'fields', fields: ['expectedDeliveryDate'] }
+    ]
+  },
+  {
+    dividerBefore: true,
+    title: 'Payment',
+    stack: { mt: 6 },
+    blocks: [
+      { type: 'row', fields: ['paymentMethod', 'cardName', 'accountMasked'] },
+      { type: 'row', fields: ['approval', 'transaction', 'aid'] },
+      { type: 'row', fields: ['applicationLabel', 'cardType'] }
+    ]
+  },
+  {
+    dividerBefore: true,
+    title: 'Receipt details',
+    blocks: [{ type: 'row', props: { mt: 6 }, fields: ['ufn', 'receiptNumber', 'clerk'] }]
+  }
+]
+
+function FormField({ name, form }) {
+  const { component: Component = TextInput, description, onChange, ...props } = FIELDS[name]
+  return (
+    <Component
+      {...props}
+      {...form.getInputProps(name)}
+      {...(SHOW_DESCRIPTIONS && description ? { description } : {})}
+      {...(onChange ? { onChange: onChange(form) } : {})}
+    />
+  )
+}
+
+function renderBlock(block, form, key) {
+  const fields = block.fields.map((name) => (
+    <FormField key={form.key(name)} name={name} form={form} />
+  ))
+  if (block.type === 'fieldset') {
+    return (
+      <Fieldset key={key} legend={block.legend} variant={block.variant}>
+        <Group gap="xs" wrap="wrap">
+          {fields}
+        </Group>
+      </Fieldset>
+    )
+  }
+  if (block.type === 'row') {
+    return (
+      <Flex key={key} gap="xs" wrap="wrap" {...block.props}>
+        {fields}
+      </Flex>
+    )
+  }
+  return <Fragment key={key}>{fields}</Fragment>
+}
 
 function InvoiceForm({
   form,
@@ -48,340 +356,28 @@ function InvoiceForm({
 
       <ScrollArea flex={1} mih={0} offsetScrollbars="y" scrollbarSize={8}>
         <Stack gap="md">
-          <section className="form-section">
-            <Title order={4} className="form-section-title">
-              Sender Address
-            </Title>
-            <Stack gap="xs">
-              <Flex gap="xs" wrap="wrap">
-                <TextInput
-                  label="Sender name"
-                  placeholder="DE MOSS"
-                  required
-                  style={{ flex: '1 1 200px' }}
-                  key={form.key('senderName')}
-                  {...form.getInputProps('senderName')}
-                />
-                <TextInput
-                  label="Street address"
-                  placeholder="5800 Corporate Dr"
-                  required
-                  style={{ flex: '2 1 240px' }}
-                  key={form.key('senderStreet')}
-                  {...form.getInputProps('senderStreet')}
-                />
-              </Flex>
-              <Flex gap="xs" wrap="wrap">
-                <TextInput
-                  label="City"
-                  placeholder="Houston"
-                  // description="Sender city"
-                  required
-                  style={{ flex: '1 1 160px' }}
-                  key={form.key('senderCity')}
-                  {...form.getInputProps('senderCity')}
-                />
-                <Select
-                  label="State"
-                  data={US_STATE_OPTIONS}
-                  // description="2-letter US state code"
-                  searchable
-                  allowDeselect={false}
-                  required
-                  style={{ flex: '1 1 180px' }}
-                  key={form.key('senderState')}
-                  {...form.getInputProps('senderState')}
-                />
-                <TextInput
-                  label="ZIP code"
-                  placeholder="77036"
-                  // description="12345 or 12345-1234"
-                  inputMode="numeric"
-                  required
-                  style={{ flex: '1 1 120px' }}
-                  key={form.key('senderZip')}
-                  {...form.getInputProps('senderZip')}
-                />
-              </Flex>
-              {/* The sender phone is no longer printed: the receipt shows a hardcoded
-                  www.usps.com in its place. Uncomment to restore the field.
-                <Fieldset legend="Shipping contact (optional)" variant="default">
-                  <Group gap="xs" wrap="wrap">
-                    <TextInput
-                      label="Area code"
-                      placeholder="800"
-                      inputMode="numeric"
-                      maxLength={3}
-                      style={{ flex: '1 1 100px' }}
-                      key={form.key('senderContactArea')}
-                      {...form.getInputProps('senderContactArea')}
-                      onChange={(event) =>
-                        form.setFieldValue(
-                          'senderContactArea',
-                          digitsOnly(event.currentTarget.value, 3)
-                        )
-                      }
-                    />
-                    <TextInput
-                      label="Prefix"
-                      placeholder="275"
-                      inputMode="numeric"
-                      maxLength={3}
-                      style={{ flex: '1 1 100px' }}
-                      key={form.key('senderContactPrefix')}
-                      {...form.getInputProps('senderContactPrefix')}
-                      onChange={(event) =>
-                        form.setFieldValue(
-                          'senderContactPrefix',
-                          digitsOnly(event.currentTarget.value, 3)
-                        )
-                      }
-                    />
-                    <TextInput
-                      label="Line number"
-                      placeholder="8777"
-                      inputMode="numeric"
-                      maxLength={4}
-                      style={{ flex: '1 1 120px' }}
-                      key={form.key('senderContactLine')}
-                      {...form.getInputProps('senderContactLine')}
-                      onChange={(event) =>
-                        form.setFieldValue(
-                          'senderContactLine',
-                          digitsOnly(event.currentTarget.value, 4)
-                        )
-                      }
-                    />
-                  </Group>
-                </Fieldset>
-              */}
-            </Stack>
-          </section>
-
-          <section className="form-section">
-            <Title order={4} className="form-section-title">
-              Shipment
-            </Title>
-            <Flex gap="xs" wrap="wrap">
-              <Select
-                label="Service"
-                data={SHIPPING_SERVICES}
-                allowDeselect={false}
-                required
-                style={{ flex: '1 1 220px' }}
-                key={form.key('service')}
-                {...form.getInputProps('service')}
-              />
-              <TextInput
-                label="Date"
-                type="date"
-                required
-                style={{ flex: '1 1 220px' }}
-                key={form.key('date')}
-                {...form.getInputProps('date')}
-              />
-              <TextInput
-                label="Time"
-                type="time"
-                required
-                style={{ flex: '1 1 220px' }}
-                key={form.key('time')}
-                {...form.getInputProps('time')}
-              />
-              <TextInput
-                label="Tracking number"
-                placeholder="9201990367007536409945"
-                // description="Letters and digits only"
-                required
-                style={{ flex: '2 1 280px' }}
-                key={form.key('trackingNumber')}
-                {...form.getInputProps('trackingNumber')}
-              />
-              <TextInput
-                label="Price"
-                placeholder="65.22"
-                // description="Up to two decimals"
-                inputMode="decimal"
-                required
-                style={{ flex: '1 1 220px' }}
-                key={form.key('price')}
-                {...form.getInputProps('price')}
-              />
-            </Flex>
-          </section>
-
-          <section className="form-section">
-            <Title order={4} className="form-section-title">
-              Destination & Package
-            </Title>
-            <Stack gap="xs">
-              <Flex gap="xs" wrap="wrap">
-                <TextInput
-                  label="Destination city"
-                  placeholder="DANBURY"
-                  // description="Street Address where the package is delivered"
-                  required
-                  style={{ flex: '1 1 180px' }}
-                  key={form.key('destCity')}
-                  {...form.getInputProps('destCity')}
-                />
-                <Select
-                  label="State"
-                  data={US_STATE_OPTIONS}
-                  // description="2-letter US state code"
-                  searchable
-                  allowDeselect={false}
-                  required
-                  style={{ flex: '1 1 180px' }}
-                  key={form.key('destState')}
-                  {...form.getInputProps('destState')}
-                />
-                <TextInput
-                  label="ZIP code"
-                  placeholder="06810"
-                  // description="formats12345 or 12345-1234"
-                  inputMode="numeric"
-                  required
-                  style={{ flex: '1 1 120px' }}
-                  key={form.key('destZip')}
-                  {...form.getInputProps('destZip')}
-                />
-              </Flex>
-              <Fieldset legend="Package weight (optional)" variant="default">
-                <Group gap="xs" wrap="wrap">
-                  <TextInput
-                    label="Weight (lb)"
-                    placeholder="14"
-                    inputMode="numeric"
-                    style={{ flex: '1 1 100px' }}
-                    key={form.key('weightLb')}
-                    {...form.getInputProps('weightLb')}
-                  />
-                  <TextInput
-                    label="Weight (oz)"
-                    placeholder="6"
-                    // description="0 to 15"
-                    inputMode="decimal"
-                    style={{ flex: '1 1 110px' }}
-                    key={form.key('weightOz')}
-                    {...form.getInputProps('weightOz')}
-                  />
-                </Group>
-              </Fieldset>
-              <TextInput
-                label="Expected delivery"
-                type="date"
-                key={form.key('expectedDeliveryDate')}
-                {...form.getInputProps('expectedDeliveryDate')}
-              />
-            </Stack>
-          </section>
-
-          <Divider />
-
-          <section>
-            <Title order={4}>Payment</Title>
-            <Stack gap="xs" mt={6}>
-              <Flex gap="xs" wrap="wrap">
-                <Select
-                  label="Payment type"
-                  // description={'Printed as "<type> Card Remit"'}
-                  data={CARD_PAYMENT_TYPES}
-                  allowDeselect={false}
-                  required
-                  style={{ flex: '1 1 160px' }}
-                  key={form.key('paymentMethod')}
-                  {...form.getInputProps('paymentMethod')}
-                />
-                <TextInput
-                  label="Card name"
-                  // description={'Card Holder Name, e.g. John Smith"'}
-                  placeholder="MasterCard"
-                  style={{ flex: '1 1 180px' }}
-                  key={form.key('cardName')}
-                  {...form.getInputProps('cardName')}
-                />
-                <TextInput
-                  label="Account #"
-                  placeholder="1234567890122786"
-                  // description="Masked on the receipt"
-                  style={{ flex: '2 1 240px' }}
-                  key={form.key('accountMasked')}
-                  {...form.getInputProps('accountMasked')}
-                />
-              </Flex>
-              <Flex gap="xs" wrap="wrap">
-                <TextInput
-                  label="Approval #"
-                  placeholder="89905P"
-                  style={{ flex: '1 1 140px' }}
-                  key={form.key('approval')}
-                  {...form.getInputProps('approval')}
-                />
-                <TextInput
-                  label="Transaction #"
-                  placeholder="614"
-                  style={{ flex: '1 1 120px' }}
-                  key={form.key('transaction')}
-                  {...form.getInputProps('transaction')}
-                />
-                <TextInput
-                  label="AID"
-                  placeholder="A0000000041010"
-                  style={{ flex: '2 1 220px' }}
-                  key={form.key('aid')}
-                  {...form.getInputProps('aid')}
-                />
-              </Flex>
-              <Flex gap="xs" wrap="wrap">
-                <TextInput
-                  label="Application label"
-                  placeholder="MASTERCARD"
-                  // description="Stored in uppercase"
-                  style={{ flex: '1 1 180px' }}
-                  key={form.key('applicationLabel')}
-                  {...form.getInputProps('applicationLabel')}
-                />
-                <TextInput
-                  label="Card type"
-                  placeholder="MASTERCARD"
-                  // description="Stored in uppercase"
-                  style={{ flex: '1 1 180px' }}
-                  key={form.key('cardType')}
-                  {...form.getInputProps('cardType')}
-                />
-              </Flex>
-            </Stack>
-          </section>
-
-          <Divider />
-
-          <section>
-            <Title order={4}>Receipt details</Title>
-            <Flex gap="xs" wrap="wrap" mt={6}>
-              <TextInput
-                label="UFN"
-                placeholder="055445-0660"
-                style={{ flex: '1 1 160px' }}
-                key={form.key('ufn')}
-                {...form.getInputProps('ufn')}
-              />
-              <TextInput
-                label="Receipt #"
-                placeholder="840-59560144-1-8467728-2"
-                style={{ flex: '2 1 240px' }}
-                key={form.key('receiptNumber')}
-                {...form.getInputProps('receiptNumber')}
-              />
-              <TextInput
-                label="Clerk"
-                placeholder="09"
-                style={{ flex: '1 1 100px' }}
-                key={form.key('clerk')}
-                {...form.getInputProps('clerk')}
-              />
-            </Flex>
-          </section>
+          {SECTIONS.map((section) => {
+            const blocks = section.blocks
+              .filter((block) => !block.disabled)
+              .map((block, index) => renderBlock(block, form, index))
+            return (
+              <Fragment key={section.title}>
+                {section.dividerBefore ? <Divider /> : null}
+                <section className={section.className}>
+                  <Title order={4} className={section.titleClassName}>
+                    {section.title}
+                  </Title>
+                  {section.stack ? (
+                    <Stack gap="xs" {...section.stack}>
+                      {blocks}
+                    </Stack>
+                  ) : (
+                    blocks
+                  )}
+                </section>
+              </Fragment>
+            )
+          })}
         </Stack>
       </ScrollArea>
     </form>
