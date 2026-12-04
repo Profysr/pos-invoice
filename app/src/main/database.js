@@ -482,7 +482,7 @@ function mapPrinter(row) {
     encoding: row.encoding,
     cutAfterPrint: Boolean(row.cut_after_print),
     partialCut: Boolean(row.partial_cut),
-    font: row.font,
+    // font: row.font,  // let the printer choose its own default font
     feedLinesAfterPrint: row.feed_lines_after_print,
     timeoutMs: row.timeout_ms,
     createdAt: row.created_at,
@@ -686,8 +686,8 @@ export function createDatabaseStore(databasePath) {
         throw new Error('Cut after print must be true or false')
       if (typeof partialCut !== 'boolean')
         throw new Error('Partial cut must be true or false')
-      const font = optionalText(input?.font, 'Receipt font') || 'b'
-      if (!['a', 'b'].includes(font)) {
+      const font = optionalText(input?.font, 'Receipt font')
+      if (font !== undefined && !['a', 'b'].includes(font)) {
         throw new Error('Receipt font must be "a" or "b"')
       }
       if (!Number.isInteger(feedLinesAfterPrint) || feedLinesAfterPrint < 0) {

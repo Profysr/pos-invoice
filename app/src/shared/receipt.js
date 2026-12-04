@@ -43,7 +43,7 @@ export function buildPrinterProfile(printer) {
   const partialCut = printer?.partialCut === true || printer?.partialCut === 'true'
   return {
     ...profiles['epson-tm-t88'],
-    defaultFont: printer?.font ?? 'b',
+    // defaultFont: printer?.font ?? 'b',  // let the printer choose its own default font
     // paper: config.paperWidthMm,
     // columns: {
     //   a: Number(printer?.characterWidth) || config.characterWidth,
