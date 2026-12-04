@@ -75,7 +75,7 @@ function InvoiceForm({
                 <TextInput
                   label="City"
                   placeholder="Houston"
-                  description="Sender city"
+                  // description="Sender city"
                   required
                   style={{ flex: '1 1 160px' }}
                   key={form.key('senderCity')}
@@ -84,7 +84,7 @@ function InvoiceForm({
                 <Select
                   label="State"
                   data={US_STATE_OPTIONS}
-                  description="2-letter US state code"
+                  // description="2-letter US state code"
                   searchable
                   allowDeselect={false}
                   required
@@ -95,7 +95,7 @@ function InvoiceForm({
                 <TextInput
                   label="ZIP code"
                   placeholder="77036"
-                  description="12345 or 12345-1234"
+                  // description="12345 or 12345-1234"
                   inputMode="numeric"
                   required
                   style={{ flex: '1 1 120px' }}
@@ -191,7 +191,7 @@ function InvoiceForm({
               <TextInput
                 label="Tracking number"
                 placeholder="9201990367007536409945"
-                description="Letters and digits only"
+                // description="Letters and digits only"
                 required
                 style={{ flex: '2 1 280px' }}
                 key={form.key('trackingNumber')}
@@ -200,7 +200,7 @@ function InvoiceForm({
               <TextInput
                 label="Price"
                 placeholder="65.22"
-                description="Up to two decimals"
+                // description="Up to two decimals"
                 inputMode="decimal"
                 required
                 style={{ flex: '1 1 220px' }}
@@ -219,7 +219,7 @@ function InvoiceForm({
                 <TextInput
                   label="Destination city"
                   placeholder="DANBURY"
-                  description="Street Address where the package is delivered"
+                  // description="Street Address where the package is delivered"
                   required
                   style={{ flex: '1 1 180px' }}
                   key={form.key('destCity')}
@@ -228,7 +228,7 @@ function InvoiceForm({
                 <Select
                   label="State"
                   data={US_STATE_OPTIONS}
-                  description="2-letter US state code"
+                  // description="2-letter US state code"
                   searchable
                   allowDeselect={false}
                   required
@@ -239,7 +239,7 @@ function InvoiceForm({
                 <TextInput
                   label="ZIP code"
                   placeholder="06810"
-                  description="formats12345 or 12345-1234"
+                  // description="formats12345 or 12345-1234"
                   inputMode="numeric"
                   required
                   style={{ flex: '1 1 120px' }}
@@ -285,7 +285,7 @@ function InvoiceForm({
               <Flex gap="xs" wrap="wrap">
                 <Select
                   label="Payment type"
-                  description={'Printed as "<type> Card Remit"'}
+                  // description={'Printed as "<type> Card Remit"'}
                   data={CARD_PAYMENT_TYPES}
                   allowDeselect={false}
                   required
@@ -295,7 +295,7 @@ function InvoiceForm({
                 />
                 <TextInput
                   label="Card name"
-                  description={'Card Holder Name, e.g. John Smith"'}
+                  // description={'Card Holder Name, e.g. John Smith"'}
                   placeholder="MasterCard"
                   style={{ flex: '1 1 180px' }}
                   key={form.key('cardName')}
@@ -304,7 +304,7 @@ function InvoiceForm({
                 <TextInput
                   label="Account #"
                   placeholder="1234567890122786"
-                  description="Masked on the receipt"
+                  // description="Masked on the receipt"
                   style={{ flex: '2 1 240px' }}
                   key={form.key('accountMasked')}
                   {...form.getInputProps('accountMasked')}
@@ -337,7 +337,7 @@ function InvoiceForm({
                 <TextInput
                   label="Application label"
                   placeholder="MASTERCARD"
-                  description="Stored in uppercase"
+                  // description="Stored in uppercase"
                   style={{ flex: '1 1 180px' }}
                   key={form.key('applicationLabel')}
                   {...form.getInputProps('applicationLabel')}
@@ -345,7 +345,7 @@ function InvoiceForm({
                 <TextInput
                   label="Card type"
                   placeholder="MASTERCARD"
-                  description="Stored in uppercase"
+                  // description="Stored in uppercase"
                   style={{ flex: '1 1 180px' }}
                   key={form.key('cardType')}
                   {...form.getInputProps('cardType')}
