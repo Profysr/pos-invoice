@@ -7,7 +7,7 @@ test('derives the printable width and character grid from the paper width', () =
     paperWidthMm: 80,
     printableWidthMm: 72,
     characterWidth: 48,
-    font: 'a'
+    font: 'b'
   })
 })
 

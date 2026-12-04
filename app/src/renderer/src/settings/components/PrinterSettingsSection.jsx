@@ -45,7 +45,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
       cutAfterPrint: initialData.cutAfterPrint ?? true,
       partialCut: initialData.partialCut ?? false,
       feedLinesAfterPrint: initialData.feedLinesAfterPrint ?? 2,
-      font: initialData.font ?? 'a',
+      font: initialData.font ?? 'b',
       timeoutMs: Number(initialData.timeoutMs) || 5000
     }
   })

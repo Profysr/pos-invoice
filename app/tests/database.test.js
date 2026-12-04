@@ -502,7 +502,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   assert.equal(network.usbProductId, null)
   assert.equal(network.cutAfterPrint, true)
   assert.equal(network.partialCut, true)
-  assert.equal(network.font, 'a')
+  assert.equal(network.font, 'b')
 
   const persisted = store.getPrinter('net-1')
   assert.equal(persisted.partialCut, true)
@@ -516,7 +516,7 @@ test('printer profiles round-trip for network and usb with validation', (t) => {
   assert.equal(usb.usbVendorId, 0x04b8)
   assert.equal(usb.usbProductId, 0x0123)
   assert.equal(usb.partialCut, false)
-  assert.equal(usb.font, 'a')
+  assert.equal(usb.font, 'b')
 
   assert.throws(
     () => store.savePrinter({ id: 'u2', name: 'Bad USB', connectionType: 'usb', paperWidthMm: 80, printableWidthMm: 72, characterWidth: 48 }),
@@ -569,5 +569,5 @@ test('legacy system printer rows survive migrations to version 6', (t) => {
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')
   assert.equal(printer.systemPrinterName, 'EPSON TM-T88')
-  assert.equal(printer.font, 'a', 'legacy printer defaults to Font A')
+  assert.equal(printer.font, 'b', 'legacy printer defaults to Font B')
 })

@@ -248,7 +248,7 @@ const migrations = [
     version: 7,
     sql: `
       -- Receipt font selection (Font A / Font B), persisted per printer profile.
-      ALTER TABLE printer_profiles ADD COLUMN font TEXT NOT NULL DEFAULT 'a' CHECK (font IN ('a', 'b'));
+      ALTER TABLE printer_profiles ADD COLUMN font TEXT NOT NULL DEFAULT 'b' CHECK (font IN ('a', 'b'));
     `
   },
   {
@@ -638,7 +638,7 @@ export function createDatabaseStore(databasePath) {
         throw new Error('Cut after print must be true or false')
       if (typeof partialCut !== 'boolean')
         throw new Error('Partial cut must be true or false')
-      const font = optionalText(input?.font, 'Receipt font') || 'a'
+      const font = optionalText(input?.font, 'Receipt font') || 'b'
       if (!['a', 'b'].includes(font)) {
         throw new Error('Receipt font must be "a" or "b"')
       }

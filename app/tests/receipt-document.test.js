@@ -110,8 +110,9 @@ test('the template logo renders as init, explicit alignment, then raster ops', (
   const imageBlock = RECEIPT_TEMPLATE.blocks.find((block) => block.type === 'image')
   assert.ok(imageBlock, 'template has an image block')
   assert.deepEqual(ops[0], { kind: 'init' })
-  assert.deepEqual(ops[1], { kind: 'align', align: 'center' }, 'alignment comes from the image block')
-  const raster = ops[2]
+  assert.deepEqual(ops[1], { kind: 'font', font: 'b' }, 'font B comes from default profile')
+  assert.deepEqual(ops[2], { kind: 'align', align: 'center' }, 'alignment comes from the image block')
+  const raster = ops[3]
   assert.equal(raster.kind, 'raster')
   assert.equal(raster.width, imageBlock.width, 'width comes from the image block')
   assert.equal(
