@@ -1,0 +1,423 @@
+{
+  "name": "usps-scan-label",
+  "version": 1,
+  "kind": "receipt",
+  "blocks": [
+    {
+      "type": "image",
+      "align": "center",
+      "width": 384,
+      "height": 96,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////wAA+AfB8A+Hx//+P//j/8AAH/5//+H8P//x//4f/gAAAAAAAAAAAAD//////////wAA+AfB8A+Hx//+P//j//AAP/5//8P8P//x//4//gAAAAAAAAAAAAAH/////////wAA8AfB+A+Hx//+P//H//gAf/7//8P8P//z//5//gAAAAAAAAAAAAAAf////////wAB8AeD+A8Hx//8f//H//gA/8D//8f8P//j//7/wAAAAAAAAAAAAAAAB////////gAB8AeD/A8HwB8AfAAHwPwA/AAB4Af8APgD4AD8AAAAAAAAAAAAAAAAAD///////gAB8A+D/B8PgB8AfAAHgHwA+AAD4A/8APADwAD8AAAAAAAAAAAAAAAAAAH//////gAB8A+D/B8PgB4AfAAHgDwA/AAD4A/+APAHwAD8AAAAAAAAAAAAAAAAAAAf/////gAB4A+D/h4PgD4AfAAPgD4A/gAD4B9+AfAHwAD+AAAAAAAAAAAAAAAAAAAA/////gAD4A8H/h4PgD4A//8PgD4AfwADwB5+AfAH//h/AAAAAAAAAAAAAAAAAAAAH////AAD4B8H3x4PAD4A//+PgD4AP4ADwD5+AfAH//g/gAAAAAAAAAAAAAAAAAAAA////AAD4B8Hnz4fAD4A//8PAD4AH8AHwDw+AeAH//gfwAAAAAAAAAAAAAAAAAAAAf///AAD4B8Hjz4fAHwA//8fADwAD+AHwHw+A+AP//gP4AAAAAAAAAAD////////wH///AADwB8Pj7wfAHwA+AAfAHwAB/AHwHg+A+APgAAH8AAAAAAAAAAH////////+AA//AAHwB4Pj/wfAHwB8AAfAHwAA/AHgPg+A+APgAAD8AAAAAAAAAAH/////////gAP+AAHwD4Ph/weAHwB8AAfAPwAAfgPgPA/A+APAAAB+AAAAAAAAAAH/////////xcH+AAHwD4PB/w+AHwB8AAfAPgAAfgPgfA/A8APAAAB+AAAAAAAAAAH///+AAAAAf/H+AAHwHwPA/w+AHgB4AA+AfgAAfgPgeAfB8AfAAAB+AAAAAAAAAAP///+AAAAA//H+AAH4PwfA/g+APgB4AA+A/AAA/gPg+AfB8AfAAAD+AAAAAAAAAAP///+AAAAH//D8AAD//gfA/g+APgD//8//+AH//APB8f/B8Af//f/8AAAAAAAAAAP///+AAAB///D8AAD//geAfg8APgD//8//8AH/+AfB8//B8Af//f/4AAAAAAAAAAP////AAAAAADD8AAB//AeAfh8APAD//8//4AH/8AfD4//B4A///f/wAAAAAAAAAAP////AAAAAADH8AAAf8AeAPh8APAD//5//AAH/wAfDx//j4A///f/AAAAAAAAAAAf////AAAAAADH8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////AAAAAADH8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////gAAAB/mP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////gAAAf/0P4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////gAAH/gAf4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAA/8AAf4AD///////////////////////////////////////8AAAAAAAA/////wAH/gAA/4AD///////////////////////////////////////8AAAAAAAA/////wA/8AAD/wAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAQABgACAAAAAAAAAAAAAA/////4H/wAAP/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////4f+AAA//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////7/4AAH//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////gAAf//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////8AAB///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAP///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////AAA////gAD/+AD/gAf/n//wfwA8AAAf/H//z/+HwAPHwA/4f/+AAAAAAAD/////8AAH////gAH//gP/4B//P//w/wB8AAB//H//j//HwAfHgP/4//+AAAAAAAD/////wAAf////AAH//gf/8D//P//w/wB8AAD//P//j//DwA+Pgf/4//+AAAAAAAD/////AAD/////AAHx/w//+D/gAPwB/wB8AAD/8P//nwfj4A+Ph/8w//+AAAAAAAH////8AAP/////AAHgHx+B+H4AAPgB/wB4AAH8APgAHwPj4B8Pj/AA+AAAAAAAAAH////wAA//////AAPgHz8A/H4AAPgD/4D4AAH4APgAHwPj4B8Pj8AA8AAAAAAAAAH////AAH//////AAPgHz4AfH4AAPgD/4D4AAH4APAAHwfB4D4PH4AB8AAAAAAAAAH///8AAf/////+AAPgPj4AfD8AAPAH34D4AAH8AfAAHgfB4DwfHwAB8AAAAAAAAAP///wAD//////+AAPgPnwAfD+AAPAHn4D4AAD+AfAAPg+B8HwfPwAB8AAAAAAAAAP///AAP//////+AAPD/nwAfB/AAfAPj4D4AAD/Af/+Pj8B8HgfPgAB//4AEAAAAAP//8AB///////+AAff/HgAfA/gAfAPD4HwAAB/gf/+Pv4B8PgfPgAB//4AggAAAAP//wAH///////8AAff+PgAfAfwAfAfD4HwAAAfwf/+PvwB8PA+PgAD//4BAQAAAAP//AAf///////8AAf/8PgAfAP4AfAeD4HwAAAP4//8PPgA8fA+PgAD//wCfIAAAAf/8AD////////8AAfAAPgA+AH8A+A+D8HwAAAH4+AAfHwA8+A+PgAD4AAAQkAAAAf/wAP////////8AAeAAPgA+AD8A+A8D8HgAAAD8+AAfHwA++A+PgAD4AAAQkAAAAf/AB/////////8AA+AAPgB+AB8A+B8B8PgAAAD88AAfD4A/8A+PgAHwAAERkAAAAf8AH/////////4AA+AAHwD8AD8A+B4B8PgAAAD98AAfD4A/4B8PwAHwAAAfEAAAAf4Af/////////4AA+AAH4H4AH8A8D4B8PgAAAH98AAeD8A/4B8P4AHwAAAREAAAA/gD//////////4AA8AAD+f4//4B8Hx/8P//Af/5//++B8AfwB8H+AH//wCQgAAAA+AP//////////4AB8AAD//w//4B8Hz/8f//A//5//8+B8AfwB8D//H//wBQoAAAA4B///////////4AB8AAB//gf/gB8Pj/+f//A//h//8+A+AfgB4A//H//wAgQAAABgH///////////wAB8AAAf+Af+AB8PD/+f/+A//D//8+A+AfgD4AP/P//wAbAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "type": "text",
+      "value": "{{store.city}}",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "{{store.address}}",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "{{store.city}}, {{store.state}} {{store.zip}}",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "www.usps.com",
+      "align": "center"
+    },
+    {
+      "type": "row",
+      "cells": [
+        {
+          "value": "{{date}}",
+          "width": 0.7
+        },
+        {
+          "value": "{{time}}",
+          "width": 0.3,
+          "align": "RIGHT"
+        }
+      ]
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "TRACKING NUMBER",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "{{shipping.trackingNumber}}",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "TRACK STATUS OF ITEMS WITH THIS CODE",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "(UP TO 25 ITEMS)",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "qr",
+      "value": "https://tools.usps.com/go/TrackConfirmAction?tLabels={{shipping.trackingNumberRaw}}",
+      "align": "center",
+      "size": 4
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "TRACK STATUS BY TEXT MESSAGE",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Send tracking number to 28777 (2USPS)",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Standard message and data rates may apply",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "TRACK STATUS ONLINE",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Visit https://www.usps.com/tracking",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Text and e-mail alerts available",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "PURCHASE DETAILS",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "row",
+      "cells": [
+        {
+          "value": "Product",
+          "width": 0.5
+        },
+        {
+          "value": "Qty",
+          "width": 0.15,
+          "align": "CENTER"
+        },
+        {
+          "value": "Unit Price",
+          "width": 0.15,
+          "align": "CENTER"
+        },
+        {
+          "value": "Price",
+          "width": 0.2,
+          "align": "RIGHT"
+        }
+      ]
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "table",
+      "rows": "items",
+      "columns": [
+        {
+          "value": "{{name}}",
+          "width": 0.5
+        },
+        {
+          "value": "{{qty}}",
+          "width": 0.15,
+          "align": "CENTER"
+        },
+        {
+          "value": "{{unitPrice}}",
+          "width": 0.15,
+          "align": "RIGHT"
+        },
+        {
+          "value": "{{price}}",
+          "width": 0.2,
+          "align": "RIGHT"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "value": "    {{shipping.destination}}",
+      "align": "left"
+    },
+    {
+      "type": "if",
+      "when": "shipping.weight",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "    Weight: {{shipping.weight}}",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "type": "if",
+      "when": "shipping.acceptanceDate",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "    Acceptance Date",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "        {{shipping.acceptanceDate}}",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "value": "    Tracking #:"
+    },
+    {
+      "type": "text",
+      "value": "        {{shipping.trackingNumber}}",
+      "align": "left"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "row",
+      "cells": [
+        {
+          "value": "Grand Total:",
+          "width": 0.7
+        },
+        {
+          "value": "{{grandTotal}}",
+          "width": 0.3,
+          "align": "RIGHT"
+        }
+      ]
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "TO REPORT AN ISSUE",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Visit https://emailus.usps.com",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "All hazardous labels/markings on reused",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "boxes MUST be completely",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "removed/obliterated if they no longer",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "match the contents.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "In a hurry? Self-service kiosks offer",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "quick and easy check-out. Any Retail",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Associate can show you how.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "PREVIEW YOUR MAIL AND PACKAGES",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Sign up for FREE at",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "https://informeddelivery.usps.com",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "Looking for a new opportunity? Join a team",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "that delivers! The Postal Service Is",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "actively hiring for full and part-time",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "positions. To learn more visit us at",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "www.usps.com/careers",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "All sales final on stamps and postage.",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Refunds for guaranteed services only.",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Thank you for your business.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "Customer Service",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "1-800-ASK-USPS",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "(1-800-275-8777)",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Agents do not have any additional",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "information other than what is provided on",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "USPS.com.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "feed",
+      "value": 2,
+      "lines": 2
+    },
+    {
+      "type": "cut",
+      "feed": 3,
+      "partial": false
+    }
+  ]
+}
