@@ -1,3 +1,5 @@
+import { normalizePaymentMethod, parseMoneyToMinorUnits } from '../../../../shared/invoice.js'
+
 const DEFAULT_BATCH_NUMBER_PREFIX = 'BATCH'
 
 export function makeBatchNumber() {
@@ -7,8 +9,10 @@ export function makeBatchNumber() {
 
 // Print invoice payload construction, extracted from UI logic.
 // Fields map 1:1 to the database saveInvoice shape; optional fields default to ''.
-export function buildInvoicePayload({ entry, index, invoiceId }) {
-  const price = Math.round((Number(entry.price) || 0) * 100)
+export function buildInvoicePayload({ entry, index, invoiceId, printer }) {
+  // The shared money rules, so a bulk row and a single receipt price the same
+  // way (a price with a thousands separator included).
+  const price = parseMoneyToMinorUnits(entry.price, 'Price')
   const packageWeight = [
     entry.weightLb && `${entry.weightLb} lb`,
     entry.weightOz && `${entry.weightOz} oz`
@@ -43,7 +47,18 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
       senderState: entry.senderState,
       senderZip: entry.senderZip,
       senderContact: entry.senderContact,
-      insuranceLabel: ''
+      insuranceLabel: '',
+      cardName: entry.cardName || '',
+      accountMasked: entry.accountMasked || '',
+      approval: entry.approval || '',
+      transaction: entry.transaction || '',
+      aid: entry.aid || '',
+      applicationLabel: entry.applicationLabel || '',
+      cardType: entry.cardType || '',
+      paymentMethod: normalizePaymentMethod(entry.paymentMethod) || 'Credit',
+      ufn: entry.ufn || '',
+      receiptNumber: entry.receiptNumber || '',
+      clerk: entry.clerk || ''
     },
     items: [
       {
@@ -52,7 +67,9 @@ export function buildInvoicePayload({ entry, index, invoiceId }) {
         quantityMilli: 1000,
         unitPrice: price
       }
-    ]
+    ],
+    // The printer travels with the receipt so the main process does not read it from SQLite again for every receipt of the batch.
+    printer
   }
 }
 
@@ -70,29 +87,42 @@ function isPrintResult(result) {
  *   2. createBatch once with all ids (batch_receipts links created here)
  *   3. updateBatchProgress once to finalize batch status
  *
- * Returns { succeeded, failed, receiptIds, cancelled, batchId }.
+ * Returns { succeeded, failed, skipped, receiptIds, results, cancelled, batchId }.
  * `api` must implement printInvoice(payload), createBatch({batchNumber, receiptIds}),
  * updateBatchProgress({batchId, status, successfulPrints, failedPrints}).
  * `onCancelled` is a cooperative flag the runner checks between receipts.
+ * A fatal print result (no printer configured) stops the run: the remaining
+ * receipts are never saved, and `skipped` counts them.
  */
-export async function runBatchPrint({ api, entries, onCancelled = () => false, onProgress }) {
+export async function runBatchPrint({
+  api,
+  entries,
+  printer,
+  onCancelled = () => false,
+  onProgress
+}) {
   const receiptIds = []
   const results = [] // per-entry outcome: { index, entry, status, invoiceId, error }
   let succeeded = 0
   let failed = 0
+  let skipped = 0
 
   // 1. Save + print each invoice sequentially (printInvoice saves + prints atomically).
   for (let i = 0; i < entries.length; i++) {
-    if (onCancelled()) return { succeeded, failed, receiptIds, results, cancelled: true, batchId: null }
+    if (onCancelled()) {
+      return { succeeded, failed, skipped, receiptIds, results, cancelled: true, batchId: null }
+    }
 
     const entry = entries[i]
     const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    const payload = buildInvoicePayload({ entry, index: i, invoiceId })
 
     if (onProgress) onProgress({ index: i, entry, status: 'printing', invoiceId })
 
     let result
     try {
+      // Built inside the try: a row that cannot be priced fails on its own
+      // instead of stopping the whole batch.
+      const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
       result = await api.printInvoice(payload)
     } catch (error) {
       failed++
@@ -119,10 +149,16 @@ export async function runBatchPrint({ api, entries, onCancelled = () => false, o
       results.push({ index: i, entry, status: 'failed', invoiceId: result.invoice.id, error: result.print.message })
     }
     if (onProgress) onProgress(results[results.length - 1])
+    if (result.print.fatal) {
+      // The printer is gone: stop here instead of saving receipt after receipt
+      // that can never be printed.
+      skipped = entries.length - i - 1
+      break
+    }
   }
 
   if (receiptIds.length === 0) {
-    return { succeeded: 0, failed, receiptIds, results, cancelled: false, batchId: null }
+    return { succeeded: 0, failed, skipped, receiptIds, results, cancelled: false, batchId: null }
   }
 
   // 2. Create batch record once, after all invoices exist.
@@ -139,7 +175,7 @@ export async function runBatchPrint({ api, entries, onCancelled = () => false, o
     failedPrints: failed
   })
 
-  return { succeeded, failed, receiptIds, results, cancelled: false, batchId: batch.id, batchNumber }
+  return { succeeded, failed, skipped, receiptIds, results, cancelled: false, batchId: batch.id, batchNumber }
 }
 
 /**

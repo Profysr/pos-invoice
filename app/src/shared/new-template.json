@@ -1,5 +1,5 @@
 {
-  "name": "usps-shipping-receipt",
+  "name": "usps-shipping-receipt-v2",
   "version": 1,
   "kind": "receipt",
   "blocks": [
@@ -17,17 +17,17 @@
     },
     {
       "type": "text",
-      "value": "{{store.address}} {{store.city}}",
+      "value": "{{store.address}}",
       "align": "center"
     },
     {
       "type": "text",
-      "value": "{{store.state}} {{store.zip}}",
+      "value": "{{store.city}}, {{store.state}} {{store.zip}}",
       "align": "center"
     },
     {
       "type": "text",
-      "value": "{{store.contact}}",
+      "value": "www.usps.com",
       "align": "center"
     },
     {
@@ -48,30 +48,110 @@
       "type": "line"
     },
     {
+      "type": "text",
+      "value": "TRACKING NUMBER",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "{{shipping.trackingNumber}}",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "TRACK STATUS OF ITEMS WITH THIS CODE",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "(UP TO 25 ITEMS)",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "qr",
+      "value": "https://tools.usps.com/go/TrackConfirmAction?tLabels={{shipping.trackingNumberRaw}}",
+      "align": "center",
+      "size": 4
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "TRACK STATUS BY TEXT MESSAGE",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Send tracking number to 28777 (2USPS)",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Standard message and data rates may apply",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "TRACK STATUS ONLINE",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Visit https://www.usps.com/tracking",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Text and e-mail alerts available",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "PURCHASE DETAILS",
+      "align": "center"
+    },
+    {
+      "type": "line"
+    },
+    {
       "type": "row",
       "cells": [
         {
           "value": "Product",
-          "width": 0.5,
-          "style": "b"
+          "width": 0.5
         },
         {
           "value": "Qty",
           "width": 0.15,
-          "align": "CENTER",
-          "style": "b"
+          "align": "CENTER"
         },
         {
           "value": "Unit Price",
           "width": 0.15,
-          "align": "CENTER",
-          "style": "b"
+          "align": "CENTER"
         },
         {
           "value": "Price",
           "width": 0.2,
-          "align": "RIGHT",
-          "style": "b"
+          "align": "RIGHT"
         }
       ]
     },
@@ -84,8 +164,7 @@
       "columns": [
         {
           "value": "{{name}}\u00ae",
-          "width": 0.5,
-          "style": "b"
+          "width": 0.5
         },
         {
           "value": "{{qty}}",
@@ -105,13 +184,8 @@
       ]
     },
     {
-      "type": "newline",
-      "count": 1
-    },
-    {
       "type": "text",
-      "value": "{{shipping.destination}}",
-      "style": "normal",
+      "value": "    {{shipping.destination}}",
       "align": "left"
     },
     {
@@ -120,49 +194,55 @@
       "blocks": [
         {
           "type": "text",
-          "value": "Weight: {{shipping.weight}}",
-          "style": "normal",
+          "value": "    Weight: {{shipping.weight}}",
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "type": "if",
+      "when": "shipping.expectedDelivery",
+      "blocks": [
+        {
+          "type": "text",
+          "value": "    Expected Delivery Date",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "        {{shipping.expectedDelivery}}",
           "align": "left"
         }
       ]
     },
     {
       "type": "text",
-      "value": "Expected Delivery Date:"
+      "value": "    Tracking #:"
     },
     {
       "type": "text",
-      "value": "       {{shipping.expectedDelivery}}",
+      "value": "        {{shipping.trackingNumber}}",
       "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "Tracking #:",
-      "style": "b"
-    },
-    {
-      "type": "text",
-      "value": "       {{shipping.trackingNumber}}",
-      "align": "left"
-    },
-    {
-      "type": "newline",
-      "count": 1
     },
     {
       "type": "row",
       "cells": [
         {
-          "value": "Up to $100.00 included",
-          "width": 0.7,
+          "value": "Insurance",
+          "width": 0.37,
           "align": "CENTER"
         },
         {
           "value": "$0.00",
-          "width": 0.3,
+          "width": 0.63,
           "align": "RIGHT"
         }
       ]
+    },
+    {
+      "type": "text",
+      "value": "        Up to $100.00 included",
+      "align": "left"
     },
     {
       "type": "row",
@@ -186,14 +266,12 @@
       "cells": [
         {
           "value": "Grand Total:",
-          "width": 0.7,
-          "style": "b"
+          "width": 0.7
         },
         {
           "value": "{{grandTotal}}",
           "width": 0.3,
-          "align": "RIGHT",
-          "style": "b"
+          "align": "RIGHT"
         }
       ]
     },
@@ -201,6 +279,55 @@
       "type": "line"
     },
     {
+      "type": "row",
+      "cells": [
+        {
+          "value": "{{payment.paymentMethod}} Card Remit",
+          "width": 0.7
+        },
+        {
+          "value": "{{grandTotal}}",
+          "width": 0.3,
+          "align": "RIGHT"
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "value": "    Card Name: {{payment.cardName}}",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "    Account #: {{payment.accountMasked}}",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "    Approval #: {{payment.approval}}",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "    Transaction #: {{payment.transaction}}",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "    AID: {{payment.aid}}    Contactless",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "    AL: {{payment.applicationLabel}}",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "    {{payment.cardType}}",
+      "align": "left"
+    },
+    {
       "type": "line"
     },
     {
@@ -209,27 +336,12 @@
     },
     {
       "type": "text",
-      "value": "Text your tracking number to 28777 (2USPS)",
+      "value": "TO REPORT AN ISSUE",
       "align": "center"
     },
     {
       "type": "text",
-      "value": "to get the latest status.Standard Message",
-      "align": "center"
-    },
-    {
-      "type": "text",
-      "value": "and Date Rates may apply.You may also",
-      "align": "center"
-    },
-    {
-      "type": "text",
-      "value": "visit www.usps.com USPS Tracking or call",
-      "align": "center"
-    },
-    {
-      "type": "text",
-      "value": "1-800-222-1811.",
+      "value": "Visit https://emailus.usps.com",
       "align": "center"
     },
     {
@@ -238,28 +350,188 @@
     },
     {
       "type": "text",
-      "value": "Save this receipt as evidence of",
+      "value": "All hazardous labels/markings on reused",
       "align": "center"
     },
     {
       "type": "text",
-      "value": "insurance. For information on filing an",
+      "value": "boxes MUST be completely",
       "align": "center"
     },
     {
       "type": "text",
-      "value": "insurance claim go to",
+      "value": "removed/obliterated if they no longer",
       "align": "center"
     },
     {
       "type": "text",
-      "value": "https://www.usps.com/help/claims.htm",
+      "value": "match the contents.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "In a hurry? Self-service kiosks offer",
       "align": "center"
     },
     {
       "type": "text",
-      "value": "or call 1-800-222-1811.",
+      "value": "quick and easy check-out. Any Retail",
       "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Associate can show you how.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "TO FILE AN INSURANCE CLAIM",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Visit https://www.usps.com/help/claims.htm",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "PREVIEW YOUR MAIL AND PACKAGES",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Sign up for FREE at",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "https://informeddelivery.usps.com",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "All sales final on stamps and postage.",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Refunds for guaranteed services only.",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Thank you for your business.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "Customer Service",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "1-800-ASK-USPS",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "(1-800-275-8777)",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Agents do not have any additional",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "information other than what is provided on",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "USPS.com.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "Tell us about your experience.",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "Go to: https://postalexperience.com/pos",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "value": "or scan this code with your mobile device.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "qr",
+      "value": "https://uspsci.esaas.inmoment.com/cgi-bin/qwebcorporate.dll",
+      "align": "center",
+      "size": 4
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "text",
+      "value": "or call 1-800-410-7420.",
+      "align": "center"
+    },
+    {
+      "type": "newline",
+      "count": 1
+    },
+    {
+      "type": "line"
+    },
+    {
+      "type": "text",
+      "value": "UFN: {{receipt.ufn}}",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "Receipt #: {{receipt.number}}",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "value": "Clerk: {{receipt.clerk}}",
+      "align": "left"
     },
     {
       "type": "feed",

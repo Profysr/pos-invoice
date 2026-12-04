@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { Button, Group, Menu, Modal, Paper, Progress, Stack, Text, ThemeIcon } from '@mantine/core'
+import { Button, Group, Modal, Paper, Progress, Stack, Text, ThemeIcon } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
-  IconChevronDown,
   IconCloudUpload,
-  IconFileTypeCsv,
   IconFileTypeXls,
   IconPrinter,
   IconRefresh
@@ -160,7 +158,18 @@ export default function BulkPrintingPage() {
         destinationZip: editingEntry.destZip,
         packageWeight: editingEntry.weight || '',
         expectedDeliveryDate: editingEntry.expectedDeliveryDate || '',
-        currency: 'USD'
+        currency: 'USD',
+        cardName: editingEntry.cardName || '',
+        accountMasked: editingEntry.accountMasked || '',
+        approval: editingEntry.approval || '',
+        transaction: editingEntry.transaction || '',
+        aid: editingEntry.aid || '',
+        applicationLabel: editingEntry.applicationLabel || '',
+        cardType: editingEntry.cardType || '',
+        paymentMethod: editingEntry.paymentMethod || 'Credit',
+        ufn: editingEntry.ufn || '',
+        receiptNumber: editingEntry.receiptNumber || '',
+        clerk: editingEntry.clerk || ''
       }
     : null
 
@@ -192,34 +201,16 @@ export default function BulkPrintingPage() {
             </Text>
           </Stack>
 
-          <Menu shadow="md" width={220} position="bottom-end" disabled={isPrinting}>
-            <Menu.Target>
-              <Button
-                variant="light"
-                color="gray"
-                size="sm"
-                leftSection={<IconCloudUpload size={16} />}
-                rightSection={<IconChevronDown size={14} />}
-              >
-                Download Template
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>Choose a format</Menu.Label>
-              <Menu.Item
-                leftSection={<IconFileTypeXls size={16} />}
-                onClick={() => handleTemplateDownloadWithFeedback('xlsx')}
-              >
-                Excel spreadsheet (.xlsx)
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<IconFileTypeCsv size={16} />}
-                onClick={() => handleTemplateDownloadWithFeedback('csv')}
-              >
-                CSV file (.csv)
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <Button
+            variant="light"
+            color="gray"
+            size="sm"
+            leftSection={<IconCloudUpload size={16} />}
+            disabled={isPrinting}
+            onClick={() => handleTemplateDownloadWithFeedback('xlsx')}
+          >
+            Download Template
+          </Button>
         </Group>
 
         {/* Upload card */}
@@ -236,7 +227,7 @@ export default function BulkPrintingPage() {
           onDragOver={(e) => e.preventDefault()}
         >
           <Stack align="center" gap="sm">
-            <ThemeIcon size={48} radius="xl" variant="light" color="blue">
+            <ThemeIcon size={48} radius="xl" variant="light">
               <IconCloudUpload size={25} />
             </ThemeIcon>
 

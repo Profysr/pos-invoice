@@ -1,15 +1,16 @@
 import { render, opsToHtml, profiles } from 'retail-print-kit/browser'
 import {
   formatReceiptDate,
+  formatReceiptDateOnly,
   formatReceiptTime,
   groupTrackingNumber
 } from './invoice.js'
 import { paperPreset } from './paper.js'
 
-export { formatReceiptDate, formatReceiptTime, groupTrackingNumber }
+export { formatReceiptDate, formatReceiptDateOnly, formatReceiptTime, groupTrackingNumber }
 
 /**
- * The receipt template lives in receipt-template.json next to this module
+ * The receipt template lives in new-template.json next to this module
  * (app/src/shared), so it can be edited visually at
  * https://arka162.github.io/retail-print-kit/designer/ and re-imported
  * without touching source code. All receipt layout — block order, alignment,
@@ -18,7 +19,7 @@ export { formatReceiptDate, formatReceiptTime, groupTrackingNumber }
  * placeholders and turns the rendered operations into the canonical document
  * shared by preview and printing.
  */
-import RECEIPT_TEMPLATE from './receipt-template.json' with { type: 'json' }
+import RECEIPT_TEMPLATE from './new-template.json' with { type: 'json' }
 export { RECEIPT_TEMPLATE }
 
 /**
@@ -67,11 +68,7 @@ export function buildReceiptDocument({ receiptData, printer }) {
   // ESC @ initialization at the start.
   ops.unshift({ kind: 'init' })
 
-  // Horizontal print area: center the usable width with equal margins on both
-  // sides so narrower fonts (Font B: 9 dots/char) don't look crammed to the left.
-  // Values are in dots (8 dots/mm at 203 dpi on TM-T88VI). Inserted after the
-  // logo raster op so the logo stays centered on full paper width; only text
-  // blocks receive the margins.
+  // Horizontal print area: center the usable width with equal margins on both sides so narrower fonts (Font B: 9 dots/char) don't look crammed to the left. Values are in dots (8 dots/mm at 203 dpi on TM-T88VI). Inserted after the logo raster op so the logo stays centered on full paper width; only text blocks receive the margins.
   const marginDots = 20
   const logoIndex = ops.findIndex((op) => op.kind === 'raster')
   ops.splice(logoIndex >= 0 ? logoIndex + 1 : 1, 0, {
@@ -96,19 +93,6 @@ export function buildReceiptDocument({ receiptData, printer }) {
   }
 
   return { data: receiptData, profile, ops }
-}
-
-/**
- * Render the declarative receipt template into retail-print-kit ops, without
- * the document lifecycle wrapping (init/cut) that buildReceiptDocument adds.
- *
- * @param {object} receiptData - template-ready data from makeReceiptData()
- * @param {object} printer - { characterWidth, paperWidthMm }
- * @returns {import('retail-print-kit').Op[]}
- */
-export function renderReceiptTemplate(receiptData, printer) {
-  const profile = buildPrinterProfile(printer)
-  return render(RECEIPT_TEMPLATE, receiptData, profile)
 }
 
 /**

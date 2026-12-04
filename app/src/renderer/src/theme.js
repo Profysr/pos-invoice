@@ -1,16 +1,37 @@
 import { createTheme } from '@mantine/core'
 
 export const tokens = {
-  accent: '#2563eb',
-  accentHover: '#1d4ed8',
-  text: '#1f2937',
-  textDimmed: '#6b7280',
-  background: '#f8f9fa',
-  panel: '#f4f4f4',
-  border: '#eee',
+  accent: '#40556e',
+  accentHover: '#354860',
+  text: '#2b2b29',
+  textDimmed: '#7d7871',
+  background: '#efeeeb',
+  panel: '#ffffff',
+  border: '#e6e3de',
   danger: '#c92a2a',
   success: '#2b8a3e',
   radius: 5
+}
+
+// Mantine's stock gray ramp is cold; swapping it here keeps every derived border, hover, placeholder and dimmed label warm without touching call sites.
+const warmGray = [
+  '#f7f6f4', // 0 — subtle hover backgrounds
+  '#f1efec', // 1
+  '#e6e3de', // 2 — panel and toolbar borders
+  '#dcd8d2', // 3 — fieldset borders
+  '#d1ccc5', // 4 — input borders
+  '#aaa59d', // 5 — placeholders
+  '#7d7871', // 6 — dimmed text
+  '#514d47', // 7
+  '#37332f', // 8
+  '#211f1d' // 9
+]
+
+// Shared field label: smaller and heavier than body text so labels group visually with their inputs instead of competing with section headings.
+const fieldLabelStyles = {
+  fontSize: '0.78rem',
+  fontWeight: 600,
+  color: tokens.text
 }
 
 const theme = createTheme({
@@ -18,17 +39,18 @@ const theme = createTheme({
   primaryColor: 'accent',
   primaryShade: 6,
   colors: {
+    gray: warmGray,
     accent: [
-      '#eff6ff',
-      '#dbeafe',
-      '#bfdbfe',
-      '#93c5fd',
-      '#60a5fa',
-      '#3b82f6',
-      tokens.accent,
-      tokens.accentHover,
-      '#1e40af',
-      '#1e3a8a'
+      '#eef1f4', // 0 — active nav background
+      '#dee3e9',
+      '#c6ced8',
+      '#a7b3c1',
+      '#8393a6',
+      '#5e7189',
+      tokens.accent, // 6 — primary fill
+      tokens.accentHover, // 7 — hover fill
+      '#2b3b4e',
+      '#202c3a'
     ]
   },
   white: tokens.panel,
@@ -39,8 +61,8 @@ const theme = createTheme({
     sizes: {
       h1: { fontSize: '1.25rem' },
       h2: { fontSize: '1.05rem' },
-      h3: { fontSize: '0.95rem' },
-      h4: { fontSize: '0.875rem' }
+      h3: { fontSize: '1.05rem' },
+      h4: { fontSize: '0.85rem', fontWeight: '700' }
     }
   },
   spacing: {
@@ -52,11 +74,11 @@ const theme = createTheme({
   },
   components: {
     Button: { defaultProps: { size: 'sm' } },
-    TextInput: { defaultProps: { size: 'sm' } },
-    NumberInput: { defaultProps: { size: 'sm' } },
-    PasswordInput: { defaultProps: { size: 'sm' } },
-    Select: { defaultProps: { size: 'sm' } },
-    Textarea: { defaultProps: { size: 'sm' } },
+    TextInput: { defaultProps: { size: 'sm' }, styles: { label: fieldLabelStyles } },
+    NumberInput: { defaultProps: { size: 'sm' }, styles: { label: fieldLabelStyles } },
+    PasswordInput: { defaultProps: { size: 'sm' }, styles: { label: fieldLabelStyles } },
+    Select: { defaultProps: { size: 'sm' }, styles: { label: fieldLabelStyles } },
+    Textarea: { defaultProps: { size: 'sm' }, styles: { label: fieldLabelStyles } },
     Checkbox: { defaultProps: { size: 'sm' } },
     Switch: { defaultProps: { size: 'sm' } },
     SegmentedControl: { defaultProps: { size: 'sm' } },

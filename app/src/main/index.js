@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { promises as fs, createWriteStream } from 'node:fs'
 import archiver from 'archiver'
+// electron-updater is CommonJS: the named `autoUpdater` export is not visible
+// to ESM named imports, so it has to come off the default.
 import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
@@ -11,27 +13,13 @@ import { reprintBatch, retryFailedBatch } from './batch-printing.js'
 import { encodePrinterTest, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
-import { defaultPrinterProfile } from '../shared/paper.js'
+import { defaultPrinterProfile, isPrintableProfile } from '../shared/paper.js'
 
 const { autoUpdater } = updater
 let database
 let paths
 let mainWindow
 let pdfWindow = null
-
-let updateChecker = null
-
-// A packaged app has no NODE_ENV set, so the updater is gated on app.isPackaged.
-if (app.isPackaged) {
-  autoUpdater.autoDownload = false
-  autoUpdater.on('update-downloaded', () => {
-    autoUpdater.quitAndInstall()
-  })
-  updateChecker = {
-    check: () => autoUpdater.checkForUpdates(),
-    downloadInstall: () => autoUpdater.downloadUpdate()
-  }
-}
 
 function defaultCompany() {
   return {
@@ -43,6 +31,30 @@ function defaultPrinter() {
   return defaultPrinterProfile()
 }
 
+// The stored printer profile, whatever its connection type. Used where the
+// profile only supplies the paper layout (PDF/zip export).
+function configuredPrinter() {
+  const printer = database.getPrinter('default')
+  if (!printer) throw new Error('No printer configured')
+  return printer
+}
+
+// The printer to send bytes to, or null when there is none we can drive.
+// A legacy 'system' profile counts as unconfigured: system printing was
+// removed, so such a profile has to be set up again as LAN or USB.
+function resolvePrinter(payloadPrinter) {
+  const printer = payloadPrinter ?? database.getPrinter('default')
+  return isPrintableProfile(printer) ? printer : null
+}
+
+// The printer to print with, or a clear failure when the app has none. Used by
+// every path that needs a real printer before it touches a single receipt.
+function requirePrinter() {
+  const printer = resolvePrinter()
+  if (!printer) throw new Error('No printer configured')
+  return printer
+}
+
 // Short description of the connection, printed on the test page.
 function printerTarget(profile) {
   if (profile.connectionType === 'network') {
@@ -52,14 +64,6 @@ function printerTarget(profile) {
     return 'USB printer'
   }
   return `USB 0x${Number(profile.usbVendorId).toString(16)}:0x${Number(profile.usbProductId).toString(16)}`
-}
-
-function localDateParts(date = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0')
-  return {
-    invoiceDate: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
-    invoiceTime: `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  }
 }
 
 function createWindow() {
@@ -122,7 +126,7 @@ function ensurePdfWindow() {
   return pdfWindow
 }
 
-async function generatePdfFromHtml(html) {
+async function renderPdfFromHtml(html) {
   const win = ensurePdfWindow()
   const tempHtml = join(tmpdir(), `receipt-${randomUUID()}.html`)
   await fs.writeFile(tempHtml, html)
@@ -155,6 +159,16 @@ async function generatePdfFromHtml(html) {
   return pdfBuffer
 }
 
+// Serialize PDF jobs: the hidden window has a single navigation and a
+// single-shot load handler, so overlapping calls would print each other's
+// content. A failed job rejects its caller but never stalls the queue.
+let pdfQueue = Promise.resolve()
+function generatePdfFromHtml(html) {
+  const job = pdfQueue.then(() => renderPdfFromHtml(html))
+  pdfQueue = job.catch(() => {})
+  return job
+}
+
 async function savePdfToFile(pdfBuffer, defaultName) {
   const result = await dialog.showSaveDialog({
     defaultPath: defaultName,
@@ -165,6 +179,57 @@ async function savePdfToFile(pdfBuffer, defaultName) {
   return { ok: true, path: result.filePath }
 }
 
+// electron-updater lives entirely in main: the renderer only invokes actions
+// and listens for status pushes. autoDownload and autoInstallOnAppQuit are
+// both off, so the user decides when a build is pulled and installed — never
+// the app on its own.
+function registerUpdateHandlers() {
+  autoUpdater.autoDownload = false
+  autoUpdater.autoInstallOnAppQuit = false
+
+  const send = (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updates:install', payload)
+    }
+  }
+
+  autoUpdater.on('checking-for-update', () => send({ status: 'checking' }))
+  autoUpdater.on('update-available', (info) =>
+    send({ status: 'available', version: info.version })
+  )
+  autoUpdater.on('update-not-available', (info) =>
+    send({ status: 'none', version: info.version })
+  )
+  autoUpdater.on('download-progress', (progress) =>
+    send({ status: 'downloading', progress: progress.percent })
+  )
+  autoUpdater.on('update-downloaded', (info) =>
+    send({ status: 'downloaded', version: info.version })
+  )
+  // Failures are emitted before the invoke promise rejects, so the UI hears
+  // about them either way.
+  autoUpdater.on('error', (error) => send({ status: 'error', error: error.message }))
+
+  ipcMain.handle('updates:check', async () => {
+    // null means the updater never ran (dev build, no packaged update config).
+    const result = await autoUpdater.checkForUpdates()
+    return {
+      active: result != null,
+      version: result?.updateInfo?.version ?? app.getVersion()
+    }
+  })
+
+  ipcMain.handle('updates:download-and-install', async () => {
+    const paths = await autoUpdater.downloadUpdate()
+    return { downloaded: paths }
+  })
+
+  ipcMain.handle('updates:install-now', async () => {
+    autoUpdater.quitAndInstall()
+    return {}
+  })
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
@@ -173,56 +238,16 @@ function registerIpcHandlers() {
     databaseVersion: database.getVersion()
   }))
 
-  ipcMain.handle('updates:check', async () => {
-    const currentVersion = app.getVersion()
-    if (!updateChecker) {
-      return {
-        available: false,
-        currentVersion,
-        reason: 'Updates are only available in the installed version.'
-      }
-    }
-    try {
-      const result = await updateChecker.check()
-      // checkForUpdates() resolves to null when the app is not installed.
-      if (!result) {
-        return {
-          available: false,
-          currentVersion,
-          reason: 'Updates are only available in the installed version.'
-        }
-      }
-      const latestVersion = result.updateInfo?.version || null
-      if (!result.isUpdateAvailable) {
-        return { available: false, currentVersion, latestVersion }
-      }
-      return {
-        available: true,
-        currentVersion,
-        latestVersion,
-        version: latestVersion,
-        releaseNotes: result.updateInfo.releaseNotes,
-        files: result.updateInfo.files
-      }
-    } catch (error) {
-      return {
-        available: false,
-        currentVersion,
-        error: error instanceof Error ? error.message : String(error)
-      }
-    }
-  })
-
-  ipcMain.handle('updates:downloadInstall', async () => {
-    if (!updateChecker) {
-      throw new Error('Updates are only available in the installed version.')
-    }
-    // The update-downloaded listener above calls quitAndInstall() once the download finishes.
-    await updateChecker.downloadInstall()
-  })
-
   function companyRecord() {
     return database.getCompany() || defaultCompany()
+  }
+
+  // Shape check at the IPC boundary: a malformed invoke fails with a clear
+  // message instead of a TypeError from inside the DB layer.
+  function assertInvoicePayload(payload) {
+    if (!payload?.invoice || !Array.isArray(payload?.items)) {
+      throw new Error('Malformed invoice payload: expected { invoice, items }')
+    }
   }
 
   // Bulk imports have no reference-number column: the app generates one
@@ -239,12 +264,13 @@ function registerIpcHandlers() {
     return {
       company,
       printer,
-      ...localDateParts(),
       invoiceNumber: database.nextInvoiceNumber()
     }
   })
 
-  ipcMain.handle('printer:get', () => database.getPrinter('default') || defaultPrinter())
+  // Null means the app has no printer profile yet; the caller decides whether
+  // that is fatal (printing) or just means "use the defaults" (settings).
+  ipcMain.handle('printer:get', () => database.getPrinter('default'))
 
   ipcMain.handle('usb:list', async () => {
     const printers = await listUsbPrinters()
@@ -281,13 +307,14 @@ function registerIpcHandlers() {
   ipcMain.handle('invoice:delete', (_event, id) => ({ deleted: database.deleteInvoice(id) }))
 
   ipcMain.handle('invoice:print', async (_event, payload) => {
+    assertInvoicePayload(payload)
     const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     database.setInvoicePrintStatus(saved.id, 'printing')
 
     // The renderer fetches the printer configuration once per batch and passes it
     // along so we do not re-read SQLite on every receipt. Fall back to the stored
     // printer for single-invoice callers that do not supply one.
-    const printer = payload.printer ?? database.getPrinter('default')
+    const printer = resolvePrinter(payload.printer)
     if (!printer) {
       const message =
         'Receipt saved, but no printer is configured. Open Settings and choose a printer.'
@@ -305,7 +332,10 @@ function registerIpcHandlers() {
         invoice: database.getInvoice(saved.id),
         print: {
           status: 'failed',
-          message
+          message,
+          // Fatal: a batch must stop here instead of saving receipt after
+          // receipt that can never be printed.
+          fatal: true
         }
       }
     }
@@ -357,6 +387,7 @@ function registerIpcHandlers() {
   // Save an invoice without printing. Used by bulk printing so receipts can be
   // stored first, edited if needed, and printed later (including crash recovery).
   ipcMain.handle('invoice:save', async (_event, payload) => {
+    assertInvoicePayload(payload)
     const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
     return {
       invoice: database.getInvoice(saved.id)
@@ -388,12 +419,17 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:download-pdf', async (_event, payload) => {
+    // The receipt is laid out for the configured printer, so nothing is
+    // rendered before we know there is one.
+    configuredPrinter()
     const { html, filename } = payload
     const pdfBuffer = await generatePdfFromHtml(html)
     return savePdfToFile(pdfBuffer, filename)
   })
 
   ipcMain.handle('batch:download-zip', async (_event, payload) => {
+    // Same for the whole batch: no receipt is rendered before the check.
+    configuredPrinter()
     const { batchNumber, receipts } = payload
     const tempPdfs = []
     try {
@@ -439,15 +475,11 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
-    const printer = database.getPrinter('default')
-    if (!printer) throw new Error('No printer configured')
-    return reprintBatch({ database, batchId, printer, send: sendReceipt })
+    return reprintBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    const printer = database.getPrinter('default')
-    if (!printer) throw new Error('No printer configured')
-    return retryFailedBatch({ database, batchId, printer, send: sendReceipt })
+    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
   })
 }
 
@@ -460,6 +492,7 @@ app
     database.failInterruptedPrints()
     registerIpcHandlers()
     createWindow()
+    registerUpdateHandlers()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

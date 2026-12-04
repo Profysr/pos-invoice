@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatReceiptDate, formatReceiptTime, groupTrackingNumber } from '../src/shared/receipt.js'
+import {
+  formatReceiptDate,
+  formatReceiptDateOnly,
+  formatReceiptTime,
+  groupTrackingNumber
+} from '../src/shared/receipt.js'
 
 test('formats receipt dates with weekday and US order', () => {
   assert.equal(formatReceiptDate('2026-08-10'), 'Mon 08/10/2026')
@@ -10,11 +15,19 @@ test('formats receipt dates with weekday and US order', () => {
   assert.equal(formatReceiptDate('not-a-date'), '')
 })
 
-test('formats receipt times in 12-hour clock', () => {
-  assert.equal(formatReceiptTime('18:06'), '6:06 PM')
-  assert.equal(formatReceiptTime('06:06'), '6:06 AM')
+test('formats the receipt header date without a weekday', () => {
+  assert.equal(formatReceiptDateOnly('2026-08-10'), '08/10/2026')
+  assert.equal(formatReceiptDateOnly('2026-01-01'), '01/01/2026')
+  assert.equal(formatReceiptDateOnly(''), '')
+  assert.equal(formatReceiptDateOnly('not-a-date'), '')
+})
+
+test('formats receipt times in zero-padded 12-hour clock', () => {
+  assert.equal(formatReceiptTime('18:06'), '06:06 PM')
+  assert.equal(formatReceiptTime('06:06'), '06:06 AM')
   assert.equal(formatReceiptTime('00:30'), '12:30 AM')
   assert.equal(formatReceiptTime('12:00'), '12:00 PM')
+  assert.equal(formatReceiptTime('16:38'), '04:38 PM')
   assert.equal(formatReceiptTime(''), '')
 })
 

@@ -3,11 +3,43 @@ import test from 'node:test'
 import {
   buildShippingReceiptFields,
   formatPrice,
+  makeReceiptData,
+  maskAccountNumber,
   normalizeShippingReceiptDraft,
   parseMoneyToMinorUnits,
   sanitizeMoneyInput,
   storedShippingReceiptToDraft
 } from '../src/shared/invoice.js'
+
+test('masks an account number down to its last four characters', () => {
+  assert.equal(maskAccountNumber('1234567890122786'), 'XXXXXXXXXXXX2786')
+  assert.equal(maskAccountNumber('XXXXXXXXXXXX2786'), 'XXXXXXXXXXXX2786')
+  assert.equal(maskAccountNumber('1234-5678-9012-3456'), 'XXXXXXXXXXXXXXX3456')
+  assert.equal(maskAccountNumber('2786'), '2786')
+  assert.equal(maskAccountNumber(''), '')
+})
+
+test('the receipt never prints a raw account number', () => {
+  const data = makeReceiptData({ accountMasked: '1234567890122786' })
+  assert.equal(data.payment.accountMasked, 'XXXXXXXXXXXX2786')
+})
+
+test('the exact account number is what gets stored', () => {
+  const { invoice } = normalizeShippingReceiptDraft(
+    {
+      invoiceNumber: 'INV-2026-0001',
+      date: '2026-08-10',
+      time: '18:06',
+      trackingNumber: '9201990367007536409945',
+      price: '65.22',
+      accountMasked: '1234567890122786'
+    },
+    'receipt-1'
+  )
+
+  assert.equal(invoice.accountMasked, '1234567890122786')
+  assert.equal(storedShippingReceiptToDraft(invoice).accountMasked, '1234567890122786')
+})
 
 test('sanitizes money input down to digits and two decimal places', () => {
   assert.equal(sanitizeMoneyInput('$76'), '76')
@@ -151,6 +183,123 @@ test('rejects incomplete shipping receipt drafts', () => {
       ),
     /Price/
   )
+})
+
+test('makeReceiptData prepares every field the receipt template renders', () => {
+  const data = makeReceiptData({
+    date: '2026-12-02',
+    time: '16:38',
+    trackingNumber: '9505515815016336289701',
+    price: '12.00',
+    senderName: 'NORTH HIGHLANDS',
+    senderStreet: '6483 WATT AVE',
+    senderCity: 'NORTH HIGHLANDS',
+    senderState: 'CA',
+    senderZip: '95660-9998',
+    service: 'Priority Mail',
+    destCity: 'Pittsburgh',
+    destState: 'CA',
+    destZip: '94565',
+    weightLb: '0',
+    weightOz: '11.60',
+    expectedDeliveryDate: '2026-12-07',
+    cardName: 'MasterCard',
+    accountMasked: 'XXXXXXXXXXXX2786',
+    approval: '89905P',
+    transaction: '614',
+    aid: 'A0000000041010',
+    applicationLabel: 'MASTERCARD',
+    cardType: 'MASTERCARD',
+    paymentMethod: 'Debit',
+    ufn: '055445-0660',
+    receiptNumber: '840-59560144-1-8467728-2',
+    clerk: '09'
+  })
+
+  // The header date carries no weekday; the expected delivery date does.
+  assert.equal(data.date, '12/02/2026')
+  assert.equal(data.time, '04:38 PM')
+  assert.equal(data.shipping.expectedDelivery, 'Mon 12/07/2026')
+
+  // The printed tracking number is grouped; the QR needs the unspaced one.
+  assert.equal(data.shipping.trackingNumber, '9505 5158 1501 6336 2897 01')
+  assert.equal(data.shipping.trackingNumberRaw, '9505515815016336289701')
+
+  assert.equal(data.payment.cardName, 'MasterCard')
+  assert.equal(data.payment.accountMasked, 'XXXXXXXXXXXX2786')
+  assert.equal(data.payment.approval, '89905P')
+  assert.equal(data.payment.transaction, '614')
+  assert.equal(data.payment.aid, 'A0000000041010')
+  assert.equal(data.payment.applicationLabel, 'MASTERCARD')
+  assert.equal(data.payment.cardType, 'MASTERCARD')
+  assert.equal(data.payment.paymentMethod, 'Debit')
+
+  assert.equal(data.receipt.ufn, '055445-0660')
+  assert.equal(data.receipt.number, '840-59560144-1-8467728-2')
+  assert.equal(data.receipt.clerk, '09')
+
+  // The unit price column stays empty; only the price column is printed.
+  assert.equal(data.items[0].unitPrice, '')
+  assert.equal(data.items[0].price, '$12.00')
+
+  // The receipt prints a hardcoded www.usps.com, so the sender phone is gone.
+  assert.equal('contact' in data.store, false)
+})
+
+test('the payment and receipt details round-trip through the stored draft', () => {
+  const { invoice } = normalizeShippingReceiptDraft(
+    {
+      invoiceNumber: 'INV-2026-0001',
+      date: '2026-12-02',
+      time: '16:38',
+      trackingNumber: '9505515815016336289701',
+      price: '12.00',
+      senderName: 'NORTH HIGHLANDS',
+      senderStreet: '6483 WATT AVE',
+      senderCity: 'NORTH HIGHLANDS',
+      senderState: 'CA',
+      senderZip: '95660-9998',
+      service: 'Priority Mail',
+      destCity: 'Pittsburgh',
+      destState: 'CA',
+      destZip: '94565',
+      weightLb: '0',
+      weightOz: '11.60',
+      cardName: 'MasterCard',
+      accountMasked: 'XXXXXXXXXXXX2786',
+      approval: '89905P',
+      transaction: '614',
+      aid: 'A0000000041010',
+      applicationLabel: 'mastercard',
+      cardType: 'visa',
+      paymentMethod: 'debit',
+      ufn: '055445-0660',
+      receiptNumber: '840-59560144-1-8467728-2',
+      clerk: '09'
+    },
+    'receipt-1'
+  )
+
+  assert.equal(invoice.cardName, 'MasterCard')
+  assert.equal(invoice.receiptNumber, '840-59560144-1-8467728-2')
+  assert.equal(invoice.clerk, '09')
+  // Card brand labels are stored in uppercase.
+  assert.equal(invoice.applicationLabel, 'MASTERCARD')
+  assert.equal(invoice.cardType, 'VISA')
+  assert.equal(invoice.paymentMethod, 'Debit')
+
+  const draft = storedShippingReceiptToDraft(invoice)
+  assert.equal(draft.cardName, 'MasterCard')
+  assert.equal(draft.accountMasked, 'XXXXXXXXXXXX2786')
+  assert.equal(draft.approval, '89905P')
+  assert.equal(draft.transaction, '614')
+  assert.equal(draft.aid, 'A0000000041010')
+  assert.equal(draft.applicationLabel, 'MASTERCARD')
+  assert.equal(draft.cardType, 'VISA')
+  assert.equal(draft.paymentMethod, 'Debit')
+  assert.equal(draft.ufn, '055445-0660')
+  assert.equal(draft.receiptNumber, '840-59560144-1-8467728-2')
+  assert.equal(draft.clerk, '09')
 })
 
 test('round-trips a stored receipt back into draft values', () => {

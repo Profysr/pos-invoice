@@ -370,7 +370,6 @@ function PrintHistoryPage() {
                           <Button
                             size="xs"
                             variant="subtle"
-                            color="blue"
                             disabled={Boolean(batchLoading)}
                             loading={batchLoading === batch.id}
                             onClick={() => handleViewBatch(batch.id)}
@@ -455,7 +454,6 @@ function PrintHistoryPage() {
                     <Button
                       size="xs"
                       variant="subtle"
-                      color="blue"
                       disabled={Boolean(reprintingBatch) || Boolean(retryingBatch)}
                       loading={reprintingBatch === viewing.id}
                       leftSection={<IconRefresh size={12} stroke={1.5} />}

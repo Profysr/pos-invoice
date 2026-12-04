@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { parseCsv } from './csv.js'
 import { validateCsvImport, buildCsvTemplate, formatWeight, REQUIRED_FIELDS } from './validation.js'
 import { formatSenderContact } from '../../../../shared/invoice.js'
+import { isPrintableProfile } from '../../../../shared/paper.js'
 import { runBatchPrint, buildInvoicePayload } from './runBatch.js'
 
 // .xlsx / .xlsm are read by the main process; everything else is treated as CSV.
@@ -255,8 +256,11 @@ export function useBulkPrinting(api) {
 
       let cancelled
       try {
+        // The printer is checked before the first receipt: without one, no
+        // receipt is saved and the batch stops before it starts. A legacy
+        // profile that cannot print counts as no printer.
         const printer = await api.getPrinter()
-        if (!printer) {
+        if (!isPrintableProfile(printer)) {
           setStatus('idle')
           return {
             error:
@@ -281,6 +285,7 @@ export function useBulkPrinting(api) {
         const result = await runBatchPrint({
           api,
           entries,
+          printer,
           onCancelled: () => cancelledRef.current,
           onProgress
         })
@@ -305,6 +310,12 @@ export function useBulkPrinting(api) {
                 ? 'failed'
                 : 'partially_failed'
           setStatus(statusResult)
+        }
+        if (result.skipped > 0) {
+          const reason = result.results.at(-1)?.error || 'the printer is unavailable'
+          return {
+            error: `Batch stopped after ${result.receiptIds.length} of ${entries.length} receipts: ${reason}. ${result.skipped} receipts were not processed.`
+          }
         }
         return { cancelled }
       } catch (error) {

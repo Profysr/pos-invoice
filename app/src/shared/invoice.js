@@ -1,5 +1,33 @@
 const MONEY_PATTERN = /^(\d*)(?:\.(\d{1,2}))?$/
 
+// Card payment types printed on the receipt ("Credit Card Remit" / "Debit Card Remit").
+export const CARD_PAYMENT_TYPES = ['Credit', 'Debit']
+export const DEFAULT_CARD_PAYMENT_TYPE = CARD_PAYMENT_TYPES[0]
+
+// "credit" -> "Credit"; anything else -> ''.
+export function normalizePaymentMethod(value) {
+  const candidate = String(value ?? '')
+    .trim()
+    .toLowerCase()
+  return CARD_PAYMENT_TYPES.find((type) => type.toLowerCase() === candidate) ?? ''
+}
+
+// Card brand labels are printed in uppercase.
+export function toUpperCardText(value) {
+  return String(value ?? '')
+    .trim()
+    .toUpperCase()
+}
+
+// Keep only the last four characters of an account number.
+// "1234567890122786" -> "XXXXXXXXXXXX2786" (idempotent: masking twice is the same).
+export function maskAccountNumber(value) {
+  const text = String(value ?? '').trim()
+  if (!text) return ''
+  const visible = text.slice(-4)
+  return 'X'.repeat(Math.max(text.length - visible.length, 0)) + visible
+}
+
 function requiredText(value, field) {
   const text = typeof value === 'string' ? value.trim() : ''
   if (!text) throw new Error(`${field} is required`)
@@ -56,16 +84,29 @@ function parseLocalDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// "2026-08-10" -> "Mon 08/10/2026"
-export function formatReceiptDate(value) {
+function receiptDateParts(value) {
   const date = parseLocalDate(value);
-  if (!date) return '';
+  if (!date) return null;
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `${WEEKDAYS[date.getDay()]} ${month}/${day}/${date.getFullYear()}`;
+  return { month, day, year: date.getFullYear(), weekday: WEEKDAYS[date.getDay()] };
 }
 
-// "18:06" -> "6:06 PM"
+// "2026-08-10" -> "Mon 08/10/2026"
+export function formatReceiptDate(value) {
+  const parts = receiptDateParts(value);
+  if (!parts) return '';
+  return `${parts.weekday} ${parts.month}/${parts.day}/${parts.year}`;
+}
+
+// "2026-08-10" -> "08/10/2026" — the receipt header date carries no weekday.
+export function formatReceiptDateOnly(value) {
+  const parts = receiptDateParts(value);
+  if (!parts) return '';
+  return `${parts.month}/${parts.day}/${parts.year}`;
+}
+
+// "18:06" -> "06:06 PM"
 export function formatReceiptTime(value) {
   const match = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim());
   if (!match) return '';
@@ -73,7 +114,7 @@ export function formatReceiptTime(value) {
   if (hours > 23) return '';
   const suffix = hours >= 12 ? 'PM' : 'AM';
   const hour12 = hours % 12 === 0 ? 12 : hours % 12;
-  return `${hour12}:${match[2]} ${suffix}`;
+  return `${String(hour12).padStart(2, '0')}:${match[2]} ${suffix}`;
 }
 
 // Format minor units as a dollar string with thousands grouping and two decimals.
@@ -172,6 +213,17 @@ export function normalizeShippingReceiptDraft(values, id) {
     ...shipping,
     expectedDeliveryDate: optionalText(values?.expectedDeliveryDate, 'Expected delivery'),
     trackingNumber: requiredText(values?.trackingNumber, 'Tracking number'),
+    cardName: optionalText(values?.cardName, 'Card name'),
+    accountMasked: optionalText(values?.accountMasked, 'Account number'),
+    approval: optionalText(values?.approval, 'Approval code'),
+    transaction: optionalText(values?.transaction, 'Transaction number'),
+    aid: optionalText(values?.aid, 'AID'),
+    applicationLabel: toUpperCardText(values?.applicationLabel),
+    cardType: toUpperCardText(values?.cardType),
+    paymentMethod: normalizePaymentMethod(values?.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
+    ufn: optionalText(values?.ufn, 'UFN'),
+    receiptNumber: optionalText(values?.receiptNumber, 'Receipt number'),
+    clerk: optionalText(values?.clerk, 'Clerk'),
     notes: ''
   }
 
@@ -194,7 +246,7 @@ export function normalizeShippingReceiptDraft(values, id) {
  * This is the single data-preparation function used by both preview and
  * printing. It accepts raw form values (or a DB-shaped invoice) and returns
  * one predictable object whose field names match the placeholders in
- * receipt-template.json.
+ * new-template.json.
  *
  * Money is kept as integer minor units (the database representation) and
  * formatted only by the template's `money:$` filter at render time.
@@ -263,23 +315,42 @@ export function makeReceiptData(values) {
       address: values.senderStreet || '',
       city: values.senderCity || '',
       state: values.senderState || '',
-      zip: values.senderZip || '',
-      contact: senderContact
+      zip: values.senderZip || ''
+      // contact: senderContact — the receipt prints a hardcoded www.usps.com
+      // here, so the sender phone is no longer part of the template contract.
     },
-    date: formatReceiptDate(isDbInvoice ? values.invoiceDate : (values.date || '')),
+    date: formatReceiptDateOnly(isDbInvoice ? values.invoiceDate : (values.date || '')),
     time: formatReceiptTime(isDbInvoice ? values.invoiceTime : (values.time || '')),
     items: [item],
     shipping: {
       destination: destinationAddress,
       expectedDelivery: formatReceiptDate(values.expectedDeliveryDate || ''),
       trackingNumber: groupTrackingNumber(values.trackingNumber || ''),
+      // Unspaced copy: the tracking QR encodes a URL, which cannot carry the
+      // grouped spaces the printed tracking number uses.
+      trackingNumberRaw: values.trackingNumber || '',
       weight: packageWeight
     },
     total: formatPrice(price),
     grandTotal: formatPrice(price),
     shippingFrom,
     destinationAddress,
-    packageWeight
+    packageWeight,
+    payment: {
+      cardName: values.cardName || '',
+      accountMasked: maskAccountNumber(values.accountMasked),
+      approval: values.approval || '',
+      transaction: values.transaction || '',
+      aid: values.aid || '',
+      applicationLabel: toUpperCardText(values.applicationLabel),
+      cardType: toUpperCardText(values.cardType),
+      paymentMethod: normalizePaymentMethod(values.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE
+    },
+    receipt: {
+      ufn: values.ufn || '',
+      number: values.receiptNumber || '',
+      clerk: values.clerk || ''
+    }
   }
 }
 
@@ -309,6 +380,17 @@ export function storedShippingReceiptToDraft(invoice) {
     destState: invoice.destinationState || '',
     destZip: invoice.destinationZip || '',
     weightLb: weight.weightLb,
-    weightOz: weight.weightOz
+    weightOz: weight.weightOz,
+    cardName: invoice.cardName || '',
+    accountMasked: invoice.accountMasked || '',
+    approval: invoice.approval || '',
+    transaction: invoice.transaction || '',
+    aid: invoice.aid || '',
+    applicationLabel: toUpperCardText(invoice.applicationLabel),
+    cardType: toUpperCardText(invoice.cardType),
+    paymentMethod: normalizePaymentMethod(invoice.paymentMethod) || DEFAULT_CARD_PAYMENT_TYPE,
+    ufn: invoice.ufn || '',
+    receiptNumber: invoice.receiptNumber || '',
+    clerk: invoice.clerk || ''
   }
 }

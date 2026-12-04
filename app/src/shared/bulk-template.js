@@ -10,9 +10,11 @@
 // none (INV-2026-0001).
 import { SHIPPING_SERVICES } from './shipping-services.js'
 import { US_STATE_CODES } from './us-states.js'
+import { CARD_PAYMENT_TYPES } from './invoice.js'
 
 const stateList = `"${US_STATE_CODES.join(',')}"`
 const serviceList = `"${SHIPPING_SERVICES.join(',')}"`
+const paymentTypeList = `"${CARD_PAYMENT_TYPES.join(',')}"`
 
 export const BULK_TEMPLATE_COLUMNS = [
   {
@@ -36,7 +38,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 24,
     text: true,
     required: true,
-    note: 'USPS tracking number. Digits only — the cell is formatted as text so long numbers keep every digit.',
+    note: 'USPS tracking number. Letters and digits only — the cell is formatted as text so long numbers keep every digit.',
     example: () => '9201990367007536409945'
   },
   {
@@ -112,7 +114,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 12,
     text: true,
     required: true,
-    note: 'Sender ZIP — formatted as text so leading zeros survive.',
+    note: 'Sender ZIP — 5 digits (12345) or 5+4 (12345-1234). Formatted as text so leading zeros survive.',
     example: () => '77036'
   },
   {
@@ -150,7 +152,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 12,
     text: true,
     required: true,
-    note: 'Destination ZIP — formatted as text so leading zeros survive.',
+    note: 'Destination ZIP — 5 digits (12345) or 5+4 (12345-1234). Formatted as text so leading zeros survive.',
     example: () => '06810'
   },
   {
@@ -171,6 +173,102 @@ export const BULK_TEMPLATE_COLUMNS = [
       const date = new Date()
       date.setDate(date.getDate() + 5)
       return date
+    }
+  },
+  // Payment and receipt details printed by the receipt template. Appended
+  // (never inserted) so spreadsheets saved with older column orders keep
+  // working: every existing column keeps its position.
+  {
+    header: 'cardName',
+    width: 18,
+    required: false,
+    note: 'Card holder name (optional).',
+    example: () => 'MasterCard'
+  },
+  {
+    header: 'accountMasked',
+    width: 20,
+    text: true,
+    required: false,
+    note: 'Account Number (optional).',
+    example: () => 'XXXXXXXXXXXX2786'
+  },
+  {
+    header: 'approval',
+    width: 12,
+    text: true,
+    required: false,
+    note: 'Card approval code (optional).',
+    example: () => '89905P'
+  },
+  {
+    header: 'transaction',
+    width: 12,
+    text: true,
+    required: false,
+    note: 'Card transaction number (optional).',
+    example: () => '614'
+  },
+  {
+    header: 'aid',
+    width: 20,
+    text: true,
+    required: false,
+    note: 'Card AID (optional).',
+    example: () => 'A0000000041010'
+  },
+  {
+    header: 'applicationLabel',
+    width: 18,
+    required: false,
+    note: 'Card application label (optional).',
+    example: () => 'MASTERCARD'
+  },
+  {
+    header: 'cardType',
+    width: 18,
+    required: false,
+    note: 'Card type (optional).',
+    example: () => 'MASTERCARD'
+  },
+  {
+    header: 'ufn',
+    width: 14,
+    text: true,
+    required: false,
+    note: 'Receipt UFN (optional).',
+    example: () => '055445-0660'
+  },
+  {
+    header: 'receiptNumber',
+    width: 26,
+    text: true,
+    required: false,
+    note: 'Receipt number (optional).',
+    example: () => '840-59560144-1-8467728-2'
+  },
+  {
+    header: 'clerk',
+    width: 10,
+    text: true,
+    required: false,
+    note: 'Clerk number (optional).',
+    example: () => '09'
+  },
+  // Appended (never inserted) like the columns above: spreadsheets saved with an older column order keep every existing value in place.
+  {
+    header: 'paymentMethod',
+    width: 16,
+    required: false,
+    note: 'Card payment type (optional) — Credit or Debit. Leave empty for Credit.',
+    example: () => 'Credit',
+    validation: {
+      type: 'list',
+      allowBlank: true,
+      formulae: [paymentTypeList],
+      showErrorMessage: true,
+      errorTitle: 'Unknown payment type',
+      error: `Pick one of: ${CARD_PAYMENT_TYPES.join(', ')}`
     }
   }
 ]

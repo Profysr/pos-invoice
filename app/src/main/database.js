@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { CARD_PAYMENT_TYPES, DEFAULT_CARD_PAYMENT_TYPE } from '../shared/invoice.js'
 
 const DEFAULT_PAGE_SIZE = 15
 const INVOICE_PRINT_STATUSES = ['not_printed', 'queued', 'printing', 'succeeded', 'failed']
@@ -249,6 +250,30 @@ const migrations = [
       -- Receipt font selection (Font A / Font B), persisted per printer profile.
       ALTER TABLE printer_profiles ADD COLUMN font TEXT NOT NULL DEFAULT 'a' CHECK (font IN ('a', 'b'));
     `
+  },
+  {
+    version: 8,
+    sql: `
+      -- Payment and receipt details printed by the receipt template.
+      -- All optional: receipts stored before this migration keep empty values.
+      ALTER TABLE invoices ADD COLUMN card_name TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN account_masked TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN approval TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN transaction_number TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN aid TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN application_label TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN card_type TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN ufn TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN receipt_number TEXT NOT NULL DEFAULT '';
+      ALTER TABLE invoices ADD COLUMN clerk TEXT NOT NULL DEFAULT '';
+    `
+  },
+  {
+    version: 9,
+    sql: `
+      -- Credit or Debit, printed as "<type> Card Remit".
+      ALTER TABLE invoices ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Credit';
+    `
   }
 ]
 
@@ -306,6 +331,14 @@ const ISO_4217 =
   typeof Intl.supportedValuesOf === 'function'
     ? new Set(Intl.supportedValuesOf('currency'))
     : new Set()
+
+// Every stored currency must be a real ISO 4217 code. The length check is only the fallback for runtimes that expose no code list.
+function currencyCode(value, field) {
+  const code = requiredText(value, field).toUpperCase()
+  const unknown = ISO_4217.size > 0 ? !ISO_4217.has(code) : !/^[A-Z]{3}$/.test(code)
+  if (unknown) throw new Error(`${code} is not a valid ISO 4217 currency code`)
+  return code
+}
 
 function nonNegativeInteger(value, field) {
   if (!Number.isSafeInteger(value) || value < 0) {
@@ -452,6 +485,17 @@ function mapInvoice(row, items = []) {
     packageWeight: row.package_weight,
     expectedDeliveryDate: row.expected_delivery_date,
     trackingNumber: row.tracking_number,
+    cardName: row.card_name || '',
+    accountMasked: row.account_masked || '',
+    approval: row.approval || '',
+    transaction: row.transaction_number || '',
+    aid: row.aid || '',
+    applicationLabel: row.application_label || '',
+    cardType: row.card_type || '',
+    paymentMethod: row.payment_method || DEFAULT_CARD_PAYMENT_TYPE,
+    ufn: row.ufn || '',
+    receiptNumber: row.receipt_number || '',
+    clerk: row.clerk || '',
     senderName: row.sender_name,
     senderStreet: row.sender_street,
     senderCity: row.sender_city,
@@ -503,9 +547,18 @@ export function createDatabaseStore(databasePath) {
     nextInvoiceNumber() {
       const year = new Date().getFullYear()
       const key = `invoiceNumberSequence:${year}`
-      const next = Number(store.getSetting(key) || 0) + 1
-      store.setSetting(key, String(next))
-      return `INV-${year}-${String(next).padStart(4, '0')}`
+      // One statement: the increment and the read are atomic, so two callers can never be handed the same number.
+      const row = database
+        .prepare(
+          `INSERT INTO settings (key, value, updated_at)
+           VALUES (?, '1', ?)
+           ON CONFLICT(key) DO UPDATE SET
+             value = CAST(MAX(CAST(value AS INTEGER), 0) + 1 AS TEXT),
+             updated_at = excluded.updated_at
+           RETURNING value`
+        )
+        .get(key, now())
+      return `INV-${year}-${String(Number(row.value)).padStart(4, '0')}`
     },
 
     getCompany() {
@@ -513,12 +566,7 @@ export function createDatabaseStore(databasePath) {
     },
 
     saveCompany(input) {
-      const defaultCurrency = requiredText(input?.defaultCurrency, 'Default currency').toUpperCase()
-      const unknownCurrency =
-        ISO_4217.size > 0 ? !ISO_4217.has(defaultCurrency) : !/^[A-Z]{3}$/.test(defaultCurrency)
-      if (unknownCurrency) {
-        throw new Error(`${defaultCurrency} is not a valid ISO 4217 currency code`)
-      }
+      const defaultCurrency = currencyCode(input?.defaultCurrency, 'Default currency')
       const timestamp = now()
       const existing = store.getCompany()
 
@@ -688,8 +736,14 @@ export function createDatabaseStore(databasePath) {
       const invoiceNumber = requiredText(input?.invoiceNumber, 'Invoice number')
       const invoiceDate = requiredText(input?.invoiceDate, 'Invoice date')
       const invoiceTime = requiredText(input?.invoiceTime, 'Invoice time')
-      const currency = requiredText(input?.currency ?? 'USD', 'Invoice currency').toUpperCase()
-      if (currency.length !== 3) throw new Error('Invoice currency must have three letters')
+      const currency = currencyCode(input?.currency ?? 'USD', 'Invoice currency')
+      const paymentMethodInput = optionalText(input?.paymentMethod, 'Payment type')
+      const paymentMethod = paymentMethodInput
+        ? CARD_PAYMENT_TYPES.find((type) => type.toLowerCase() === paymentMethodInput.toLowerCase())
+        : DEFAULT_CARD_PAYMENT_TYPE
+      if (!paymentMethod) {
+        throw new Error(`Payment type must be one of: ${CARD_PAYMENT_TYPES.join(', ')}`)
+      }
       if (!Array.isArray(items) || items.length === 0) {
         throw new Error('Invoice must contain at least one line item')
       }
@@ -716,6 +770,8 @@ export function createDatabaseStore(databasePath) {
                 customer_email, customer_address, currency, subtotal, insurance, total,
                 shipping_service, destination_city, destination_state, destination_zip,
                 package_weight, expected_delivery_date, tracking_number,
+                card_name, account_masked, approval, transaction_number, aid,
+                application_label, card_type, payment_method, ufn, receipt_number, clerk,
                 sender_name, sender_street, sender_city, sender_state, sender_zip, sender_contact,
                 insurance_label, notes, print_status, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?,
@@ -723,7 +779,10 @@ export function createDatabaseStore(databasePath) {
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
-                     ?, ?, ?, ?, ?)
+                     ?, ?, ?, ?, ?,
+                     ?, ?, ?, ?, ?,
+                     ?, ?, ?, ?, ?,
+                     ?)
              ON CONFLICT(id) DO UPDATE SET
                invoice_number = excluded.invoice_number,
                invoice_date = excluded.invoice_date,
@@ -743,6 +802,17 @@ export function createDatabaseStore(databasePath) {
                package_weight = excluded.package_weight,
                expected_delivery_date = excluded.expected_delivery_date,
                tracking_number = excluded.tracking_number,
+               card_name = excluded.card_name,
+               account_masked = excluded.account_masked,
+               approval = excluded.approval,
+               transaction_number = excluded.transaction_number,
+               aid = excluded.aid,
+               application_label = excluded.application_label,
+               card_type = excluded.card_type,
+               payment_method = excluded.payment_method,
+               ufn = excluded.ufn,
+               receipt_number = excluded.receipt_number,
+               clerk = excluded.clerk,
                sender_name = excluded.sender_name,
                sender_street = excluded.sender_street,
                sender_city = excluded.sender_city,
@@ -776,6 +846,17 @@ export function createDatabaseStore(databasePath) {
               ? optionalText(input.expectedDeliveryDate, 'Expected delivery date')
               : null,
             optionalText(input?.trackingNumber, 'Tracking number'),
+            optionalText(input?.cardName, 'Card name'),
+            optionalText(input?.accountMasked, 'Account number'),
+            optionalText(input?.approval, 'Approval code'),
+            optionalText(input?.transaction, 'Transaction number'),
+            optionalText(input?.aid, 'AID'),
+            optionalText(input?.applicationLabel, 'Application label'),
+            optionalText(input?.cardType, 'Card type'),
+            paymentMethod,
+            optionalText(input?.ufn, 'UFN'),
+            optionalText(input?.receiptNumber, 'Receipt number'),
+            optionalText(input?.clerk, 'Clerk'),
             optionalText(input?.senderName, 'Sender name'),
             optionalText(input?.senderStreet, 'Sender street'),
             optionalText(input?.senderCity, 'Sender city'),

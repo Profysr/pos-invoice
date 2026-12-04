@@ -22,7 +22,17 @@ const receipt = {
   destinationCity: 'DANBURY',
   destinationState: 'CT',
   destinationZip: '06810',
-  currency: 'USD'
+  currency: 'USD',
+  cardName: 'MasterCard',
+  accountMasked: 'XXXXXXXXXXXX2786',
+  approval: '89905P',
+  transaction: '614',
+  aid: 'A0000000041010',
+  applicationLabel: 'MASTERCARD',
+  cardType: 'MASTERCARD',
+  ufn: '055445-0660',
+  receiptNumber: '840-59560144-1-8467728-2',
+  clerk: '09'
 }
 
 const printer = { characterWidth: 42, paperWidthMm: 80, printableWidthMm: 72, dotDensity: 8 }
@@ -33,7 +43,7 @@ test('preview HTML is a complete document built from canonical operations', () =
 
   assert.match(html, /^<!doctype html>/i, 'complete document')
   assert.ok(html.includes('Prepaid Mail'), 'product visible in preview')
-  assert.ok(html.includes('font-weight:bold'), 'bold styling carried into preview')
+  assert.ok(html.includes('Card Name: MasterCard'), 'payment details visible in preview')
   assert.ok(!html.includes('Prepaid Mail@'), 'internal marker never reaches preview')
 })
 
@@ -68,32 +78,30 @@ test('preview HTML and ESC/POS payload carry the same visible receipt content', 
   assert.ok(!payload.includes('Prepaid Mail@'), 'marker not in ESC/POS')
 })
 
-test('footer blocks emit size [2,2] then reset to [1,1] (no leaking state)', () => {
+test('the receipt template prints at a single font size (no size state to leak)', () => {
   const { ops } = buildReceiptDocument({ receiptData: makeReceiptData(receipt), printer })
   const sizeOps = ops.filter((op) => op.kind === 'size')
-  const boldFooter = sizeOps.filter((op) => op.width === 2 && op.height === 2)
-  const reset = sizeOps.filter((op) => op.width === 1 && op.height === 1)
-  assert.equal(boldFooter.length, 10, 'ten footer blocks request 2x magnification')
-  assert.equal(reset.length, 10, 'each footer block resets to 1x immediately after')
-  // Size resets must interleave: [2,2],[1,1] per block, never two [2,2] in a row.
-  let prev = null
-  for (const op of sizeOps) {
-    assert.notEqual(prev, op.width === 2 && op.height === 2, 'size must not stay magnified across blocks')
-    prev = op.width === 2 && op.height === 2
-  }
+  assert.equal(sizeOps.length, 0, 'template does not magnify any block')
 })
 
-test('ESC/POS payload emits GS ! size commands for the magnified footer', async () => {
+test('ESC/POS payload carries the payment and receipt details', async () => {
   const bytes = await encodeReceipt(makeReceiptData(receipt), printer)
   const payload = bytes.toString('latin1')
-  const sizeCmds = payload.match(/\x1d!/g) || []
-  assert.equal(sizeCmds.length, 20, 'ten 2x size commands plus ten resets')
+
+  assert.ok(payload.includes('Card Name: MasterCard'), 'card name in the ESC/POS payload')
+  assert.ok(payload.includes('Account #: XXXXXXXXXXXX2786'), 'masked account in the ESC/POS payload')
+  assert.ok(payload.includes('AID: A0000000041010'), 'aid in the ESC/POS payload')
+  assert.ok(payload.includes('Receipt #: 840-59560144-1-8467728-2'), 'receipt number in the ESC/POS payload')
+  assert.ok(payload.includes('Clerk: 09'), 'clerk in the ESC/POS payload')
 })
 
-test('preview HTML carries transform scale matching the size ops', () => {
+test('preview HTML carries the payment and receipt details', () => {
   const { ops, profile } = buildReceiptDocument({ receiptData: makeReceiptData(receipt), printer })
   const html = buildReceiptPreviewHtml({ ops, profile })
-  assert.ok(html.includes('transform:scale'), 'preview applies scale for magnified footer blocks')
+
+  assert.ok(html.includes('Card Name: MasterCard'), 'card name in the preview')
+  assert.ok(html.includes('UFN: 055445-0660'), 'ufn in the preview')
+  assert.ok(html.includes('Clerk: 09'), 'clerk in the preview')
 })
 
 test('preview and print consume identical formatting operations (single source of truth)', () => {

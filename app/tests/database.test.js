@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 7)
+  assert.equal(store.getVersion(), 9)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -84,6 +84,27 @@ test('validates company currency before saving', (t) => {
   const second = store.saveCompany({ defaultCurrency: 'EUR' })
   assert.equal(second.defaultCurrency, 'EUR')
   assert.equal(second.createdAt, first.createdAt)
+})
+
+test('validates invoice currency against ISO 4217', (t) => {
+  const { store } = createTestStore(t)
+  const invoice = {
+    id: 'invoice-currency',
+    invoiceNumber: 'INV-CUR-001',
+    invoiceDate: '2026-11-17',
+    invoiceTime: '10:30'
+  }
+  const items = [
+    { id: 'item-currency', description: 'Delivery service', quantityMilli: 1000, unitPrice: 1000 }
+  ]
+
+  // Three letters are not enough: the code has to exist in ISO 4217.
+  assert.throws(() => store.saveInvoice({ ...invoice, currency: 'ZZZ' }, items), /ISO 4217/)
+  assert.throws(() => store.saveInvoice({ ...invoice, currency: 'US' }, items), /ISO 4217/)
+  assert.throws(() => store.saveInvoice({ ...invoice, currency: 'US$' }, items), /ISO 4217/)
+
+  assert.equal(store.saveInvoice({ ...invoice, currency: 'eur' }, items).currency, 'EUR')
+  assert.equal(store.saveInvoice(invoice, items).currency, 'USD')
 })
 
 test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
@@ -153,6 +174,77 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
   )
   assert.equal(store.getInvoice('invoice-1')?.id, 'invoice-1')
   assert.equal(store.listInvoices().rows.length, 1)
+})
+
+test('round-trips the payment and receipt details printed by the template', (t) => {
+  const { store } = createTestStore(t)
+  const invoice = {
+    id: 'invoice-payment',
+    invoiceNumber: 'INV-PAY-001',
+    invoiceDate: '2026-12-02',
+    invoiceTime: '16:38',
+    currency: 'usd',
+    trackingNumber: '9505515815016336289701',
+    cardName: 'MasterCard',
+    accountMasked: 'XXXXXXXXXXXX2786',
+    approval: '89905P',
+    transaction: '614',
+    aid: 'A0000000041010',
+    applicationLabel: 'MASTERCARD',
+    cardType: 'MASTERCARD',
+    paymentMethod: 'Debit',
+    ufn: '055445-0660',
+    receiptNumber: '840-59560144-1-8467728-2',
+    clerk: '09'
+  }
+  const items = [
+    { id: 'item-payment', description: 'Priority Mail', quantityMilli: 1000, unitPrice: 1200 }
+  ]
+
+  const saved = store.saveInvoice(invoice, items)
+  assert.equal(saved.cardName, 'MasterCard')
+  assert.equal(saved.accountMasked, 'XXXXXXXXXXXX2786')
+  assert.equal(saved.approval, '89905P')
+  assert.equal(saved.transaction, '614')
+  assert.equal(saved.aid, 'A0000000041010')
+  assert.equal(saved.applicationLabel, 'MASTERCARD')
+  assert.equal(saved.cardType, 'MASTERCARD')
+  assert.equal(saved.paymentMethod, 'Debit')
+  assert.equal(saved.ufn, '055445-0660')
+  assert.equal(saved.receiptNumber, '840-59560144-1-8467728-2')
+  assert.equal(saved.clerk, '09')
+
+  // Clearing a field on update must clear the stored value, not leave the old one.
+  const cleared = store.saveInvoice({ ...invoice, cardName: '', clerk: '' }, items)
+  assert.equal(cleared.cardName, '')
+  assert.equal(cleared.clerk, '')
+  assert.equal(cleared.receiptNumber, '840-59560144-1-8467728-2')
+  assert.equal(cleared.aid, 'A0000000041010')
+})
+
+test('the payment type defaults to Credit and rejects anything else', (t) => {
+  const { store } = createTestStore(t)
+  const invoice = {
+    id: 'invoice-payment-type',
+    invoiceNumber: 'INV-PAY-002',
+    invoiceDate: '2026-12-02',
+    invoiceTime: '16:38',
+    currency: 'USD',
+    trackingNumber: '9505515815016336289701'
+  }
+  const items = [
+    { id: 'item-payment-type', description: 'Priority Mail', quantityMilli: 1000, unitPrice: 1200 }
+  ]
+
+  assert.equal(store.saveInvoice(invoice, items).paymentMethod, 'Credit')
+  assert.equal(
+    store.saveInvoice({ ...invoice, paymentMethod: 'debit' }, items).paymentMethod,
+    'Debit'
+  )
+  assert.throws(
+    () => store.saveInvoice({ ...invoice, paymentMethod: 'Cash' }, items),
+    /Payment type must be one of/
+  )
 })
 
 test('paginates and searches saved invoices', (t) => {
@@ -337,6 +429,9 @@ test('generates unique invoice numbers and updates print status', (t) => {
   const second = store.nextInvoiceNumber()
   assert.match(first, /^INV-\d{4}-\d{4}$/)
   assert.notEqual(first, second)
+  // The sequence is incremented atomically, so every call takes the next number.
+  assert.ok(first.endsWith('-0001'), first)
+  assert.ok(second.endsWith('-0002'), second)
 
   const invoice = {
     id: 'invoice-status',
@@ -469,7 +564,7 @@ test('legacy system printer rows survive migrations to version 6', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 7, 'database migrated to version 7')
+  assert.equal(store.getVersion(), 9, 'database migrated to version 9')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')
