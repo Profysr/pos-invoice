@@ -117,11 +117,12 @@ function SavedInvoicesPage({ onEdit }) {
   }
 
   const handleView = guard(async (row) => {
-    const [invoice, printer] = await Promise.all([
+    const [invoice, printer, receiptTemplateId] = await Promise.all([
       window.invoiceApi.getInvoice(row.id),
-      window.invoiceApi.getPrinter()
+      window.invoiceApi.getPrinter(),
+      window.invoiceApi.getReceiptTemplate()
     ])
-    setViewing({ invoice, printer })
+    setViewing({ invoice, printer, receiptTemplateId })
   })
 
   const handleEdit = guard(async (row) => {
@@ -366,6 +367,7 @@ function SavedInvoicesPage({ onEdit }) {
           <ReceiptPreview
             receiptData={makeReceiptData(viewing.invoice)}
             printer={viewing.printer || {}}
+            templateId={viewing.receiptTemplateId}
           />
         )}
       </Modal>

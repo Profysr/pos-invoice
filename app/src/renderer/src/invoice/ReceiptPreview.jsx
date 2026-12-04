@@ -17,11 +17,14 @@ const CELL_PX = 8
  * Props:
  * - receiptData: template-ready data from makeReceiptData()
  * - printer: { paperWidthMm, characterWidth, ... }
+ * - templateId: receipt template from the registry; defaults to the app's
+ *   default template
  * - error: preview error message; shown instead of a receipt
  */
 function ReceiptPreview({
   receiptData = {},
   printer = {},
+  templateId,
   error = ''
 }) {
   // Measured content height in px; 0 until the frame's first load.
@@ -32,7 +35,7 @@ function ReceiptPreview({
   let maxCols = PRINT_CONFIG.characterWidth
   if (!error) {
     try {
-      const { ops, profile } = buildReceiptDocument({ receiptData, printer })
+      const { ops, profile } = buildReceiptDocument({ receiptData, printer, templateId })
       previewHtml = buildReceiptPreviewHtml({ ops, profile })
       // Paper must be wide enough for the largest font configuration (Font B has 64 cols on 80 mm).
       maxCols = Math.max(profile.columns.a, profile.columns.b)

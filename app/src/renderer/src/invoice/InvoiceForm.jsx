@@ -240,8 +240,7 @@ const SECTIONS = [
       { type: 'row', fields: ['senderName', 'senderStreet'] },
       { type: 'row', fields: ['senderCity', 'senderState', 'senderZip'] },
       {
-        // The sender phone is no longer printed: the receipt shows a hardcoded
-        // www.usps.com in its place. Set disabled: false to restore the fields.
+        // The sender phone is no longer printed: the receipt shows a hardcoded www.usps.com in its place. Set disabled: false to restore the fields.
         type: 'fieldset',
         legend: 'Shipping contact (optional)',
         variant: 'default',

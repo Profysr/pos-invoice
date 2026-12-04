@@ -198,7 +198,11 @@ export function NewInvoiceEditor({
         style={{ flex: '1 1 auto', minWidth: 0, alignSelf: 'stretch' }}
       >
         <ScrollArea style={{ width: '100%' }} offsetScrollbars="y">
-          <ReceiptPreview receiptData={receiptData} printer={bootstrap?.printer || PRINT_CONFIG} />
+          <ReceiptPreview
+            receiptData={receiptData}
+            printer={bootstrap?.printer || PRINT_CONFIG}
+            templateId={bootstrap?.receiptTemplateId}
+          />
         </ScrollArea>
       </Flex>
     </Flex>
