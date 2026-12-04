@@ -11,6 +11,7 @@ import {
   normalizeShippingReceiptDraft,
   storedShippingReceiptToDraft
 } from '../../../shared/invoice.js'
+import { PREPAID_SERVICE } from '../../../shared/shipping-services.js'
 import { RECEIPT_FIELD_LABELS, RECEIPT_VALIDATORS } from '../../../shared/invoice-validation.js'
 import { enhanceInputProps } from '../invoice/formEnhancers.js'
 import { PRINT_CONFIG } from '../../../shared/paper.js'
@@ -31,12 +32,16 @@ function localDateParts(date = new Date()) {
 
 function createInitialValues(bootstrap) {
   const now = localDateParts()
+  const service = 'Prepaid Mail'
+  // The label scan receipt prints neither the payment nor the receipt details, so both sections start switched off for it.
+  const scanTemplate = bootstrap?.receiptTemplateId === 'label-scan-receipt'
   return {
     invoiceNumber: bootstrap?.invoiceNumber || '',
     date: now.date,
     time: now.time,
     trackingNumber: '',
-    price: '',
+    // Prepaid is the default service, and its price is always 0.
+    price: service === PREPAID_SERVICE ? '0' : '',
     senderName: '',
     senderStreet: '',
     senderCity: '',
@@ -47,7 +52,8 @@ function createInitialValues(bootstrap) {
     senderContactPrefix: '',
     senderContactLine: '',
     expectedDeliveryDate: now.date,
-    service: 'Prepaid Mail',
+    acceptanceDate: now.date,
+    service,
     destCity: '',
     destState: '',
     destZip: '',
@@ -63,7 +69,9 @@ function createInitialValues(bootstrap) {
     paymentMethod: DEFAULT_CARD_PAYMENT_TYPE,
     ufn: '',
     receiptNumber: '',
-    clerk: ''
+    clerk: '',
+    includePayment: !scanTemplate,
+    includeReceipt: !scanTemplate
   }
 }
 
@@ -106,6 +114,9 @@ export function NewInvoiceEditor({
 
   const [invoiceId, setInvoiceId] = useState(() => editInvoice?.id ?? createId())
   const [printing, setPrinting] = useState(false)
+
+  // An edited receipt keeps the template it was created with; a new one uses the template selected in Settings.
+  const templateId = editInvoice?.templateId || bootstrap?.receiptTemplateId
 
   const receiptData = useMemo(() => makeReceiptData(form.values), [form.values])
 
@@ -186,6 +197,7 @@ export function NewInvoiceEditor({
         <InvoiceForm
           form={form}
           title={editInvoice ? 'Edit receipt' : 'New receipt'}
+          templateId={templateId}
           onPrint={handlePrint}
           printing={printing}
           buttonLabel={buttonLabel}
@@ -201,7 +213,7 @@ export function NewInvoiceEditor({
           <ReceiptPreview
             receiptData={receiptData}
             printer={bootstrap?.printer || PRINT_CONFIG}
-            templateId={bootstrap?.receiptTemplateId}
+            templateId={templateId}
           />
         </ScrollArea>
       </Flex>

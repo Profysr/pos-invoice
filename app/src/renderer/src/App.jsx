@@ -4,17 +4,17 @@ import AppToolbar from './layout/AppToolbar'
 import NewInvoicePage from './pages/NewInvoicePage'
 import BulkPrintingPage from './pages/BulkPrintingPage'
 import HistoryPage from './pages/HistoryPage'
-import SettingsModal from './settings/SettingsModal'
+import SettingsPage from './settings/SettingsPage'
 
 const viewNames = {
   'new-invoice': 'New Invoice',
   history: 'History',
-  'bulk-printing': 'Bulk Printing'
+  'bulk-printing': 'Bulk Printing',
+  settings: 'Settings'
 }
 
 function App() {
   const [activeView, setActiveView] = useState('new-invoice')
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
   const [invoiceSession, setInvoiceSession] = useState(0)
   const [editInvoice, setEditInvoice] = useState(null)
@@ -38,7 +38,6 @@ function App() {
       <AppSidebar
         activeView={activeView}
         onNavigate={handleNavigate}
-        onOpenSettings={() => setSettingsOpen(true)}
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((value) => !value)}
       />
@@ -49,12 +48,13 @@ function App() {
             <NewInvoicePage key={invoiceSession} editInvoice={editInvoice} />
           ) : activeView === 'bulk-printing' ? (
             <BulkPrintingPage />
+          ) : activeView === 'settings' ? (
+            <SettingsPage />
           ) : (
             <HistoryPage onEdit={handleEditInvoice} />
           )}
         </main>
       </div>
-      <SettingsModal opened={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )
 }

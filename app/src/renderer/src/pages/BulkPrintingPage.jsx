@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Button,
   Flex,
@@ -72,6 +72,23 @@ export default function BulkPrintingPage() {
   const fileInputRef = useRef(null)
   const printProgressRef = useRef(null)
 
+  // Bulk receipts use the template selected in Settings; the preview has to show the same layout that will print.
+  const [receiptTemplateId, setReceiptTemplateId] = useState('')
+  useEffect(() => {
+    let active = true
+    const request = window.invoiceApi?.getReceiptTemplate
+      ? window.invoiceApi.getReceiptTemplate()
+      : Promise.resolve('')
+    request
+      .then((id) => {
+        if (active) setReceiptTemplateId(id || '')
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
   // Scroll the print progress container into view when printing starts.
   useEffect(() => {
     if (isPrinting && printProgressRef.current) {
@@ -115,8 +132,7 @@ export default function BulkPrintingPage() {
       })
       return
     }
-    // The counts come from the run itself. Reading them from the component
-    // state here would report the values captured when the button was clicked.
+    // The counts come from the run itself. Reading them from the component state here would report the values captured when the button was clicked.
     if (result?.cancelled) {
       notifications.show({
         color: 'orange',
@@ -416,7 +432,7 @@ export default function BulkPrintingPage() {
         {editingEntry && (
           <NewInvoiceEditor
             key={editingRowNumber}
-            bootstrap={null}
+            bootstrap={{ receiptTemplateId }}
             editInvoice={editInvoice}
             onPrint={handleEditModalSave}
             buttonLabel="Save"

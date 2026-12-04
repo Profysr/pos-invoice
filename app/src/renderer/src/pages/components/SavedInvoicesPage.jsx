@@ -31,6 +31,7 @@ import {
   normalizeShippingReceiptDraft,
   storedShippingReceiptToDraft
 } from '../../../../shared/invoice.js'
+import { getReceiptTemplateName } from '../../../../shared/receipt-templates.js'
 import ReceiptPreview from '../../invoice/ReceiptPreview.jsx'
 import './SavedInvoicesPage.css'
 
@@ -117,12 +118,11 @@ function SavedInvoicesPage({ onEdit }) {
   }
 
   const handleView = guard(async (row) => {
-    const [invoice, printer, receiptTemplateId] = await Promise.all([
+    const [invoice, printer] = await Promise.all([
       window.invoiceApi.getInvoice(row.id),
-      window.invoiceApi.getPrinter(),
-      window.invoiceApi.getReceiptTemplate()
+      window.invoiceApi.getPrinter()
     ])
-    setViewing({ invoice, printer, receiptTemplateId })
+    setViewing({ invoice, printer })
   })
 
   const handleEdit = guard(async (row) => {
@@ -252,6 +252,7 @@ function SavedInvoicesPage({ onEdit }) {
                 <Table.Th>Destination</Table.Th>
                 <Table.Th style={{ textAlign: 'right' }}>Price</Table.Th>
                 <Table.Th>Print status</Table.Th>
+                <Table.Th>Template</Table.Th>
                 <Table.Th style={{ textAlign: 'right' }}>Actions</Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -278,6 +279,7 @@ function SavedInvoicesPage({ onEdit }) {
                         {status.label}
                       </Badge>
                     </Table.Td>
+                    <Table.Td>{getReceiptTemplateName(invoice.templateId)}</Table.Td>
                     <Table.Td style={{ textAlign: 'right' }}>
                       <Group gap={4} justify="flex-end" wrap="nowrap">
                         <Tooltip label="Print" withArrow>
@@ -367,7 +369,7 @@ function SavedInvoicesPage({ onEdit }) {
           <ReceiptPreview
             receiptData={makeReceiptData(viewing.invoice)}
             printer={viewing.printer || {}}
-            templateId={viewing.receiptTemplateId}
+            templateId={viewing.invoice.templateId}
           />
         )}
       </Modal>
