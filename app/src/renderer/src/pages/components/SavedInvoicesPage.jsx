@@ -19,6 +19,7 @@ import {
 import { notifications } from '@mantine/notifications'
 import {
   IconAlertCircle,
+  IconDownload,
   IconEye,
   IconPencil,
   IconPrinter,
@@ -126,6 +127,25 @@ function SavedInvoicesPage({ onEdit }) {
   const handleEdit = guard(async (row) => {
     const invoice = await window.invoiceApi.getInvoice(row.id)
     onEdit(invoice)
+  })
+
+  const handleDownloadPng = guard(async (row) => {
+    const filename = `${row.trackingNumber || row.invoiceNumber}.png`.replace(
+      /[^a-zA-Z0-9._-]/g,
+      '_'
+    )
+    const result = await window.invoiceApi.downloadPng({ receipt: row, filename })
+    if (result.canceled) {
+      notifications.show({
+        color: 'red',
+        title: 'Download cancelled',
+        message: 'The save dialog was closed before the PNG was written.'
+      })
+      return
+    }
+    if (!result.ok) {
+      notifications.show({ color: 'red', title: 'PNG download failed', message: message(result) })
+    }
   })
 
   const handlePrint = guard(async (row) => {
@@ -270,6 +290,18 @@ function SavedInvoicesPage({ onEdit }) {
                             onClick={() => handlePrint(invoice)}
                           >
                             <IconPrinter size={16} stroke={1.5} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Download" withArrow>
+                          <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size="sm"
+                            aria-label={`Download ${invoice.invoiceNumber}`}
+                            disabled={working}
+                            onClick={() => handleDownloadPng(invoice)}
+                          >
+                            <IconDownload size={16} stroke={1.5} />
                           </ActionIcon>
                         </Tooltip>
                         <Tooltip label="View" withArrow>

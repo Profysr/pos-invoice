@@ -94,6 +94,20 @@ When the user clicks Print All:
 7. Continue processing remaining receipts when an individual receipt fails.
 8. Save the final batch status.
 
+> **Implementation note (Dec 2026):** the batch is created *before* the first
+> receipt prints. It is opened with the `printing` status and the number of
+> receipts it is planned for; every receipt is linked into the batch, together
+> with the running success/failure counters, as soon as it is stored. A run
+> that is cancelled, or that hits a printer failure, stores the remaining
+> receipts as `failed` so they stay in the batch and can be retried. A
+> cancelled run leaves the batch `partially_failed`: it is incomplete, but
+> still retryable and downloadable.
+>
+> If the app crashes mid-run, the batch is still `printing` on disk. The next
+> start closes it from the receipts that were linked: `completed` when every
+> planned receipt printed, `failed` when nothing printed, `partially_failed`
+> when the run was interrupted.
+
 Do not modify existing single-invoice printing functionality.
 
 ## 4. Print History
@@ -122,6 +136,12 @@ When a user opens a batch:
 For large batches, including 600 receipts, use pagination or efficient loading rather than unnecessarily loading the entire history into the UI.
 
 ## 5. PDF & ZIP Export
+
+> **Implementation note (Dec 2026):** exports are PNG, not PDF. The receipts are
+> rasterized in the main process with `retail-print-kit`'s `opsToPng()`, so the
+> downloaded image matches the dot grid the printer produces. Electron's
+> `webContents.printToPDF()` is no longer used. The ZIP contains one PNG per
+> receipt; there is no batch summary file.
 
 ### Combined PDF
 

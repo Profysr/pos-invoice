@@ -25,8 +25,7 @@ import {
   IconRefresh,
   IconSearch
 } from '@tabler/icons-react'
-import { buildReceiptDocument, buildReceiptPreviewHtml } from '../../../../shared/receipt.js'
-import { formatPrice, makeReceiptData } from '../../../../shared/invoice.js'
+import { formatPrice } from '../../../../shared/invoice.js'
 
 const ROWS_PER_PAGE_DEFAULT = 15
 const PAGE_SIZE_OPTIONS = ['15', '30', '50', '100'].map((size) => ({
@@ -127,62 +126,36 @@ function PrintHistoryPage() {
     }
   }, [])
 
-  const handleDownloadPdf = useCallback(async (invoice) => {
+  const handleDownloadPng = useCallback(async (receipt) => {
     try {
-      const printer = await window.invoiceApi.getPrinter()
-      if (!printer) {
-        notifications.show({
-          color: 'red',
-          title: 'No printer configured',
-          message: 'Configure a printer in Settings.'
-        })
-        return
-      }
-      const receiptData = makeReceiptData(invoice)
-      const { ops, profile } = buildReceiptDocument({ receiptData, printer })
-      const html = buildReceiptPreviewHtml({ ops, profile })
-
-      const fileName = `${invoice.trackingNumber || invoice.invoiceNumber}.pdf`.replace(
+      const fileName = `${receipt.trackingNumber || receipt.invoiceNumber}.png`.replace(
         /[^a-zA-Z0-9._-]/g,
         '_'
       )
-      const result = await window.invoiceApi.downloadPdf({ html, filename: fileName })
+      const result = await window.invoiceApi.downloadPng({ receipt, filename: fileName })
 
       if (result.canceled) return
       if (!result.ok) {
-        notifications.show({ color: 'red', title: 'PDF download failed', message: message(result) })
+        notifications.show({ color: 'red', title: 'PNG download failed', message: message(result) })
       }
     } catch (error) {
-      notifications.show({ color: 'red', title: 'PDF generation failed', message: message(error) })
+      notifications.show({ color: 'red', title: 'PNG generation failed', message: message(error) })
     }
   }, [])
 
   const handleDownloadZip = useCallback(async (batchId) => {
     setDownloadingBatch(batchId)
     try {
-      const printer = await window.invoiceApi.getPrinter()
-      if (!printer) {
-        notifications.show({
-          color: 'red',
-          title: 'No printer configured',
-          message: 'Configure a printer in Settings.'
-        })
-        return
-      }
       // List rows do not carry their receipts, so the batch is loaded before archiving.
       const batch = await window.invoiceApi.getBatch(batchId)
       if (!batch) throw new Error('Batch not found')
-      const receipts = []
-      for (const receipt of batch.receipts) {
-        const receiptData = makeReceiptData(receipt)
-        const { ops, profile } = buildReceiptDocument({ receiptData, printer })
-        const html = buildReceiptPreviewHtml({ ops, profile })
-        const fileName = `${receipt.trackingNumber || receipt.invoiceNumber}.pdf`.replace(
+      const receipts = batch.receipts.map((receipt) => ({
+        receipt,
+        filename: `${receipt.trackingNumber || receipt.invoiceNumber}.png`.replace(
           /[^a-zA-Z0-9._-]/g,
           '_'
         )
-        receipts.push({ html, receiptId: receipt.id, filename: fileName })
-      }
+      }))
 
       const result = await window.invoiceApi.downloadZip({
         batchNumber: batch.batchNumber,
@@ -527,7 +500,7 @@ function PrintHistoryPage() {
                                 color="gray"
                                 size="sm"
                                 aria-label={`Download ${receipt.invoiceNumber}`}
-                                onClick={() => handleDownloadPdf(receipt)}
+                                onClick={() => handleDownloadPng(receipt)}
                               >
                                 <IconDownload size={16} stroke={1.5} />
                               </ActionIcon>

@@ -1,7 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import { promises as fs, createWriteStream } from 'node:fs'
 import archiver from 'archiver'
 // electron-updater is CommonJS: the named `autoUpdater` export is not visible
@@ -9,17 +8,34 @@ import archiver from 'archiver'
 import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
-import { reprintBatch, retryFailedBatch } from './batch-printing.js'
+import { reprintBatch, retryFailedBatch, reconcileBatches } from './batch-printing.js'
 import { encodePrinterTest, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
+import { renderReceiptPng } from './receipt-image.js'
 import { defaultPrinterProfile, isPrintableProfile } from '../shared/paper.js'
+
+// TESTING: when true, every print sends a short test ESC job instead of the
+// full receipt, so batch logic can be tested without wasting paper.
+// Set to false to restore real receipt printing.
+const TESTING = true
+
+async function sendTestBytes(receipt, printer) {
+  const target = printerTarget(printer)
+  const bytes = encodePrinterTest(target)
+  const transport = createPrinterTransport(printer)
+  await sendBytes(transport, bytes)
+  return { ok: true, bytes: bytes.length, message: `Test bytes sent to ${target}.` }
+}
+
+function batchSend() {
+  return TESTING ? sendTestBytes : sendReceipt
+}
 
 const { autoUpdater } = updater
 let database
 let paths
 let mainWindow
-let pdfWindow = null
 
 function defaultCompany() {
   return {
@@ -32,7 +48,7 @@ function defaultPrinter() {
 }
 
 // The stored printer profile, whatever its connection type. Used where the
-// profile only supplies the paper layout (PDF/zip export).
+// profile only supplies the paper layout (PNG/zip export).
 function configuredPrinter() {
   const printer = database.getPrinter('default')
   if (!printer) throw new Error('No printer configured')
@@ -111,71 +127,13 @@ function createWindow() {
   }
 }
 
-function ensurePdfWindow() {
-  if (!pdfWindow) {
-    pdfWindow = new BrowserWindow({
-      show: false,
-      webPreferences: {
-        preload: join(__dirname, '../preload/index.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
-      }
-    })
-  }
-  return pdfWindow
-}
-
-async function renderPdfFromHtml(html) {
-  const win = ensurePdfWindow()
-  const tempHtml = join(tmpdir(), `receipt-${randomUUID()}.html`)
-  await fs.writeFile(tempHtml, html)
-
-  await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('PDF generation timeout')), 30000)
-    const handler = () => {
-      win.webContents.removeListener('did-finish-load', handler)
-      clearTimeout(timeout)
-      resolve()
-    }
-    win.webContents.once('did-finish-load', handler)
-    win.webContents.loadFile(tempHtml).catch((err) => {
-      win.webContents.removeListener('did-finish-load', handler)
-      clearTimeout(timeout)
-      reject(err)
-    })
-  })
-
-  const pdfBuffer = await win.webContents.printToPDF({
-    printBackground: true,
-    landscape: false,
-    margins: { top: 0, bottom: 0, left: 0, right: 0 },
-    scale: 1,
-    preferCSSPageSize: true,
-    displayHeaderFooter: false
-  })
-
-  await fs.unlink(tempHtml).catch(() => {})
-  return pdfBuffer
-}
-
-// Serialize PDF jobs: the hidden window has a single navigation and a
-// single-shot load handler, so overlapping calls would print each other's
-// content. A failed job rejects its caller but never stalls the queue.
-let pdfQueue = Promise.resolve()
-function generatePdfFromHtml(html) {
-  const job = pdfQueue.then(() => renderPdfFromHtml(html))
-  pdfQueue = job.catch(() => {})
-  return job
-}
-
-async function savePdfToFile(pdfBuffer, defaultName) {
+async function savePngToFile(pngBuffer, defaultName) {
   const result = await dialog.showSaveDialog({
     defaultPath: defaultName,
-    filters: [{ name: 'PDF Files', extensions: ['pdf'] }]
+    filters: [{ name: 'PNG Files', extensions: ['png'] }]
   })
   if (result.canceled) return { canceled: true }
-  await fs.writeFile(result.filePath, pdfBuffer)
+  await fs.writeFile(result.filePath, pngBuffer)
   return { ok: true, path: result.filePath }
 }
 
@@ -342,7 +300,7 @@ function registerIpcHandlers() {
 
     try {
       // One direct LAN/USB pipeline for every configured printer.
-      const result = await sendReceipt(saved, printer)
+      const result = await batchSend()(saved, printer)
 
       database.recordPrintResult({
         id: randomUUID(),
@@ -362,7 +320,11 @@ function registerIpcHandlers() {
         }
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const reason = error instanceof Error ? error.message : String(error)
+      // The printer could not be reached (offline, unplugged, wrong address).
+      // Fatal for a batch: it stops instead of saving receipt after receipt
+      // that can never be printed.
+      const message = `Printer could not be reached: ${reason}. Check the printer in Settings.`
       database.recordPrintResult({
         id: randomUUID(),
         invoiceId: saved.id,
@@ -378,7 +340,8 @@ function registerIpcHandlers() {
         print: {
           status: 'failed',
           message,
-          printerName: printer.name
+          printerName: printer.name,
+          fatal: true
         }
       }
     }
@@ -386,17 +349,22 @@ function registerIpcHandlers() {
 
   // Save an invoice without printing. Used by bulk printing so receipts can be
   // stored first, edited if needed, and printed later (including crash recovery).
+  // `printStatus` optionally sets the invoice's print status (e.g. 'failed' for
+  // receipts saved after the printer went away).
   ipcMain.handle('invoice:save', async (_event, payload) => {
     assertInvoicePayload(payload)
     const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
+    if (payload.printStatus) {
+      database.setInvoicePrintStatus(saved.id, payload.printStatus)
+    }
     return {
       invoice: database.getInvoice(saved.id)
     }
   })
 
   ipcMain.handle('batch:create', async (_event, payload) => {
-    const { batchNumber, receiptIds } = payload
-    return database.createBatch(batchNumber, receiptIds)
+    const { batchNumber, receiptIds, totalReceipts, status } = payload
+    return database.createBatch(batchNumber, receiptIds ?? [], { totalReceipts, status })
   })
 
   ipcMain.handle('batch:list', async (_event, options) => {
@@ -408,78 +376,86 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:update-progress', async (_event, payload) => {
-    const { batchId, status, successfulPrints, failedPrints } = payload
-    return database.updateBatchProgress(batchId, status, successfulPrints, failedPrints)
+    const { batchId, status, successfulPrints, failedPrints, totalReceipts } = payload
+    return database.updateBatchProgress(batchId, status, successfulPrints, failedPrints, totalReceipts)
   })
 
-  ipcMain.handle('receipt:generate-pdf', async (_event, payload) => {
-    const { html } = payload
-    const pdfBuffer = await generatePdfFromHtml(html)
-    return { ok: true, pdfData: pdfBuffer.toString('base64') }
+  // Links one printed receipt into its batch and stores the running counters
+  // with it, so the batch always knows how far the run got.
+  ipcMain.handle('batch:link-receipt', async (_event, payload) => {
+    const { batchId, receiptId, sequenceNumber, successfulPrints, failedPrints } = payload
+    return database.linkReceiptToBatch(
+      batchId,
+      receiptId,
+      sequenceNumber,
+      successfulPrints,
+      failedPrints
+    )
   })
 
-  ipcMain.handle('batch:download-pdf', async (_event, payload) => {
+  ipcMain.handle('receipt:generate-png', async (_event, payload) => {
+    const printer = configuredPrinter()
+    const pngBuffer = renderReceiptPng(payload?.receipt, printer)
+    return { ok: true, pngData: pngBuffer.toString('base64') }
+  })
+
+  ipcMain.handle('batch:download-png', async (_event, payload) => {
     // The receipt is laid out for the configured printer, so nothing is
     // rendered before we know there is one.
-    configuredPrinter()
-    const { html, filename } = payload
-    const pdfBuffer = await generatePdfFromHtml(html)
-    return savePdfToFile(pdfBuffer, filename)
+    const printer = configuredPrinter()
+    const { receipt, filename } = payload
+    const pngBuffer = renderReceiptPng(receipt, printer)
+    return savePngToFile(pngBuffer, filename)
   })
 
   ipcMain.handle('batch:download-zip', async (_event, payload) => {
     // Same for the whole batch: no receipt is rendered before the check.
-    configuredPrinter()
+    const printer = configuredPrinter()
     const { batchNumber, receipts } = payload
-    const tempPdfs = []
+    if (!Array.isArray(receipts)) {
+      throw new Error('Malformed batch payload: expected { batchNumber, receipts }')
+    }
+
+    // Rendered up front so a cancelled dialog never leaves a half-written
+    // archive behind.
+    const images = receipts.map((receipt) => ({
+      name: receipt.filename,
+      png: renderReceiptPng(receipt.receipt, printer)
+    }))
+
+    const result = await dialog.showSaveDialog({
+      defaultPath: `${batchNumber}.zip`,
+      filters: [{ name: 'ZIP Files', extensions: ['zip'] }]
+    })
+    if (result.canceled) return { canceled: true }
+
+    const output = createWriteStream(result.filePath)
+    const archive = archiver('zip', { zlib: { level: 9 } })
     try {
-      for (const receipt of receipts) {
-        const pdfBuffer = await generatePdfFromHtml(receipt.html)
-        const tempPdfPath = join(tmpdir(), `receipt-${receipt.receiptId}-${randomUUID()}.pdf`)
-        await fs.writeFile(tempPdfPath, pdfBuffer)
-        tempPdfs.push({ path: tempPdfPath, name: receipt.filename })
-      }
-
-      const zipPath = join(tmpdir(), `batch-${randomUUID()}.zip`)
-      const output = createWriteStream(zipPath)
-      const archive = archiver('zip', { zlib: { level: 9 } })
-
       await new Promise((resolve, reject) => {
         output.on('close', resolve)
+        output.on('error', reject)
         archive.on('error', reject)
         archive.pipe(output)
-        for (const pdf of tempPdfs) {
-          archive.file(pdf.path, { name: pdf.name })
+        for (const image of images) {
+          archive.append(image.png, { name: image.name })
         }
         archive.finalize()
       })
-
-      const result = await dialog.showSaveDialog({
-        defaultPath: `${batchNumber}.zip`,
-        filters: [{ name: 'ZIP Files', extensions: ['zip'] }]
-      })
-
-      if (result.canceled) {
-        await fs.unlink(zipPath).catch(() => {})
-        return { canceled: true }
-      }
-
-      await fs.copyFile(zipPath, result.filePath)
-      await fs.unlink(zipPath).catch(() => {})
-      return { ok: true, path: result.filePath }
-    } finally {
-      for (const pdf of tempPdfs) {
-        await fs.unlink(pdf.path).catch(() => {})
-      }
+    } catch (error) {
+      // A partial archive is worse than none.
+      await fs.unlink(result.filePath).catch(() => {})
+      throw error
     }
+    return { ok: true, path: result.filePath }
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
-    return reprintBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
+    return reprintBatch({ database, batchId, printer: requirePrinter(), send: batchSend() })
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
+    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: batchSend() })
   })
 }
 
@@ -490,6 +466,9 @@ app
     paths = initializeUserData(app.getPath('userData'))
     database = createDatabaseStore(paths.database)
     database.failInterruptedPrints()
+    // Close the batches that a crash left open, now that the receipts of the
+    // interrupted run have their final print status.
+    reconcileBatches({ database })
     registerIpcHandlers()
     createWindow()
     registerUpdateHandlers()

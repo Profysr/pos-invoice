@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { Button, Group, Modal, Paper, Progress, Stack, Text, ThemeIcon } from '@mantine/core'
+import {
+  Button,
+  Flex,
+  Group,
+  Loader,
+  Modal,
+  Paper,
+  Stack,
+  Text,
+  ThemeIcon
+} from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import {
   IconCloudUpload,
+  IconFileTypeCsv,
   IconFileTypeXls,
-  IconPrinter,
-  IconRefresh
+  IconPrinter
 } from '@tabler/icons-react'
 import { parseMoneyToMinorUnits } from '../../../shared/invoice.js'
 import { NewInvoiceEditor } from './NewInvoicePage.jsx'
@@ -32,18 +42,17 @@ export default function BulkPrintingPage() {
     canPrint,
     // Edit side
     editingRowNumber,
+    processing,
     // Printing side
     status,
+    cancelling,
     currentReceipt,
     totalReceipts,
     succeededCount,
     failedCount,
     progress,
-    batchId,
-    batchNumber,
     printQueue,
     currentPrintingIndex,
-    printResults,
     // Actions
     handleTemplateDownload,
     handleFileChange,
@@ -94,31 +103,42 @@ export default function BulkPrintingPage() {
   const handlePrintAllWithFeedback = useCallback(async () => {
     const result = await handlePrintAll(window.invoiceApi)
     if (result?.error) {
-      notifications.show({ color: 'red', title: 'Bulk printing failed', message: result.error })
+      notifications.show({
+        color: 'red',
+        title:
+          result.reason === 'printer-not-configured'
+            ? 'Printer not configured'
+            : result.reason === 'printer-disconnected'
+              ? 'Printer disconnected'
+              : 'Bulk printing failed',
+        message: result.error
+      })
       return
     }
+    // The counts come from the run itself. Reading them from the component
+    // state here would report the values captured when the button was clicked.
     if (result?.cancelled) {
       notifications.show({
         color: 'orange',
         title: 'Bulk printing cancelled',
-        message: `${succeededCount} succeeded • ${failedCount} failed before cancellation.`
+        message: `${result.succeeded} succeeded • ${result.failed} failed before cancellation.`
       })
       return
     }
-    if (failedCount > 0) {
+    if (result.failed > 0) {
       notifications.show({
         color: 'yellow',
         title: 'Batch completed with failures',
-        message: `${succeededCount} succeeded • ${failedCount} failed. Batch ${batchNumber} (${batchId}) saved.`
+        message: `${result.succeeded} succeeded • ${result.failed} failed. Batch ${result.batchNumber} (${result.batchId}) saved.`
       })
-    } else if (batchId) {
-      notifications.show({
-        color: 'green',
-        title: 'Batch printing complete',
-        message: `${succeededCount} receipts printed. Batch ${batchNumber} (${batchId}) saved.`
-      })
+      return
     }
-  }, [handlePrintAll, succeededCount, failedCount, batchId, batchNumber])
+    notifications.show({
+      color: 'green',
+      title: 'Batch printing complete',
+      message: `${result.succeeded} receipts printed. Batch ${result.batchNumber} (${result.batchId}) saved.`
+    })
+  }, [handlePrintAll])
 
   const handleRetryFailedWithFeedback = useCallback(async () => {
     const result = await handleRetryFailed(window.invoiceApi)
@@ -186,14 +206,14 @@ export default function BulkPrintingPage() {
       withBorder
       p="md"
       radius="sm"
-      className="bulk-printing-panel"
-      style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
+      className="app-page"
+      style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
-      <Stack gap="md" style={{ height: '100%', minHeight: 0, overflow: 'hidden' }}>
+      <Stack gap="md" style={{ minHeight: 0 }}>
         {/* Header */}
         <Group justify="space-between" align="center">
           <Stack gap={2}>
-            <Text fw={700} size="lg">
+              <Text fw={700} size="lg">
               Bulk Printing
             </Text>
             <Text size="sm" c="dimmed">
@@ -298,11 +318,23 @@ export default function BulkPrintingPage() {
           </Stack>
         </Paper>
 
+        {/* Reading the file: the table is not ready yet. */}
+        {processing && (
+          <Paper withBorder radius="md" p="lg">
+            <Flex justify="center" align="center" gap="sm">
+              <Loader size="sm" />
+              <Text size="sm" c="dimmed">
+                Reading the file and preparing the table preview…
+              </Text>
+            </Flex>
+          </Paper>
+        )}
+
         {/* Validation */}
-        {validation && <ValidationPanel validation={validation} />}
+        {validation && !processing && <ValidationPanel validation={validation} />}
 
         {/* Preview */}
-        {validation && validation.rows.length > 0 && (
+        {validation && !processing && validation.rows.length > 0 && (
           <Stack gap="sm" style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
             <PreviewTable
               rows={validation.rows}
@@ -311,6 +343,25 @@ export default function BulkPrintingPage() {
               onEditStart={handleEditStart}
             />
           </Stack>
+        )}
+
+        {/* Print progress/results */}
+        {status !== 'idle' && (
+          <div ref={printProgressRef}>
+            <PrintProgress
+              current={currentReceipt}
+              total={totalReceipts}
+              succeeded={succeededCount}
+              failed={failedCount}
+              progress={progress}
+              status={status}
+              cancelling={cancelling}
+              queue={printQueue}
+              currentPrintingIndex={currentPrintingIndex}
+              onCancel={handleCancel}
+              onRetry={handleRetryFailedWithFeedback}
+            />
+          </div>
         )}
 
         {/* Printing actions */}
@@ -345,79 +396,6 @@ export default function BulkPrintingPage() {
             </Group>
           </Paper>
         )}
-
-        {/* Print results: shows the live queue while printing, then the summary + failed rows when done. */}
-        {status !== 'idle' && (
-          <Paper ref={printProgressRef} withBorder radius="md" p="md" style={{ overflowY: 'auto' }}>
-            {status === 'printing' ? (
-              <PrintProgress
-                current={currentReceipt}
-                total={totalReceipts}
-                succeeded={succeededCount}
-                failed={failedCount}
-                progress={progress}
-                status={status}
-                onCancel={handleCancel}
-                printQueue={printQueue}
-                currentPrintingIndex={currentPrintingIndex}
-              />
-            ) : (
-              <Stack gap="sm">
-                <Group justify="space-between" wrap="nowrap">
-                  <Text fw={600} size="sm">
-                    Print results
-                  </Text>
-                  <Text size="sm">
-                    {succeededCount} of {totalReceipts} printed
-                  </Text>
-                </Group>
-                <Progress value={100} />
-
-                {(() => {
-                  const failedResults = printResults.filter((r) => r.status === 'failed')
-                  if (failedResults.length === 0) return null
-                  return (
-                    <Stack gap="sm" style={{ maxHeight: 300, overflowY: 'auto' }}>
-                      <Group justify="space-between" align="center">
-                        <Text fw={600} size="sm" color="red">
-                          Failed to print
-                        </Text>
-                        <Button
-                          size="xs"
-                          variant="subtle"
-                          color="orange"
-                          leftSection={<IconRefresh size={14} stroke={1.5} />}
-                          onClick={handleRetryFailedWithFeedback}
-                        >
-                          Retry Failed ({failedResults.length})
-                        </Button>
-                      </Group>
-                      {failedResults.map((result) => (
-                        <Paper
-                          key={result.rowNumber}
-                          p="xs"
-                          radius="sm"
-                          withBorder
-                          style={{ borderLeft: '3px solid #dc3545' }}
-                        >
-                          <Group wrap="nowrap" align="flex-start" gap="xs">
-                            <Text size="xs" fw={600}>
-                              Row {result.rowNumber}
-                            </Text>
-                            <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }}>
-                              {result.entry.trackingNumber || '—'}
-                            </Text>
-                          </Group>
-                          <Text size="xs">{result.error || 'Print failed'}</Text>
-                        </Paper>
-                      ))}
-                    </Stack>
-                  )
-                })()}
-              </Stack>
-            )}
-          </Paper>
-        )}
       </Stack>
 
       {/* Edit receipt modal: opens the invoice form (with preview) for the selected CSV row. */}
@@ -427,6 +405,13 @@ export default function BulkPrintingPage() {
         title={`Edit Row ${editingRowNumber}`}
         size="90vw"
         centered
+        styles={{
+          // The editor fills the modal like it fills the invoice page: the
+          // form body and the receipt preview scroll on their own instead of
+          // the whole modal scrolling as one block.
+          content: { height: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+          body: { flex: 1, minHeight: 0, overflow: 'hidden', padding: 0 }
+        }}
       >
         {editingEntry && (
           <NewInvoiceEditor

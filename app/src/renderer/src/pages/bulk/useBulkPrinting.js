@@ -24,8 +24,13 @@ export function useBulkPrinting(api) {
   // --- Edit state: row being edited via the invoice form modal ---
   const [editingRowNumber, setEditingRowNumber] = useState(null)
 
+  // True while the file is read and validated: the table is not ready yet.
+  const [processing, setProcessing] = useState(false)
+
   // --- Printing lifecycle state ---
   const [status, setStatus] = useState('idle') // idle | printing | completed | failed | partially_failed
+  // True between asking the runner to stop and the run actually finishing.
+  const [cancelling, setCancelling] = useState(false)
   const [currentReceipt, setCurrentReceipt] = useState(0)
   const [totalReceipts, setTotalReceipts] = useState(0)
   const [succeededCount, setSucceededCount] = useState(0)
@@ -78,37 +83,42 @@ export function useBulkPrinting(api) {
 
   const processFile = useCallback(
     async (file) => {
-      let parsedResult
+      setProcessing(true)
       try {
-        if (isSpreadsheet(file.name)) {
-          const buffer = await file.arrayBuffer()
-          parsedResult = await api.parseSpreadsheet(buffer)
-        } else {
-          parsedResult = parseCsv(await file.text())
+        let parsedResult
+        try {
+          if (isSpreadsheet(file.name)) {
+            const buffer = await file.arrayBuffer()
+            parsedResult = await api.parseSpreadsheet(buffer)
+          } else {
+            parsedResult = parseCsv(await file.text())
+          }
+        } catch (error) {
+          setParsed({ headers: [], rows: [] })
+          setValidation({
+            valid: false,
+            errors: [error instanceof Error ? error.message : String(error)],
+            warnings: [],
+            rows: [],
+            truncated: false
+          })
+          setSelectedRowNumbers(new Set())
+          return
         }
-      } catch (error) {
-        setParsed({ headers: [], rows: [] })
-        setValidation({
-          valid: false,
-          errors: [error instanceof Error ? error.message : String(error)],
-          warnings: [],
-          rows: [],
-          truncated: false
-        })
-        setSelectedRowNumbers(new Set())
-        return
-      }
 
-      setParsed(parsedResult)
+        setParsed(parsedResult)
 
-      const validationResult = validateCsvImport(parsedResult)
-      setValidation(validationResult)
+        const validationResult = validateCsvImport(parsedResult)
+        setValidation(validationResult)
 
-      if (validationResult.valid) {
-        const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
-        setSelectedRowNumbers(allRowNumbers)
-      } else {
-        setSelectedRowNumbers(new Set())
+        if (validationResult.valid) {
+          const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
+          setSelectedRowNumbers(allRowNumbers)
+        } else {
+          setSelectedRowNumbers(new Set())
+        }
+      } finally {
+        setProcessing(false)
       }
     },
     [api]
@@ -213,20 +223,29 @@ export function useBulkPrinting(api) {
   }, [])
 
   const handleCancel = useCallback(() => {
-    cancelledRef.current = true
+    // While a batch is printing this only asks the runner to stop. The page
+    // keeps the progress and the final counts until the run resolves, so the
+    // user can still see how many receipts actually printed.
+    if (status === 'printing') {
+      cancelledRef.current = true
+      setCancelling(true)
+      return
+    }
+    // Nothing is running: clear the page so another file can be loaded.
     setCsvFile(null)
     setFileName('')
     setParsed({ headers: [], rows: [] })
     setValidation(null)
     setSelectedRowNumbers(new Set())
     setStatus('idle')
+    setCancelling(false)
     setCurrentReceipt(0)
     setTotalReceipts(0)
     setSucceededCount(0)
     setFailedCount(0)
     setBatchId(null)
     setBatchNumber('')
-  }, [])
+  }, [status])
 
   const handlePrintAll = useCallback(
     async (api) => {
@@ -264,7 +283,8 @@ export function useBulkPrinting(api) {
           setStatus('idle')
           return {
             error:
-              'No printer configured. Open Settings and configure a printer before bulk printing.'
+              'No printer configured. Open Settings and configure a printer before bulk printing.',
+            reason: 'printer-not-configured'
           }
         }
 
@@ -290,6 +310,7 @@ export function useBulkPrinting(api) {
           onProgress
         })
         cancelled = result.cancelled
+        setCancelling(false)
         // runBatchPrint reports the row index; the preview row number is what
         // the user recognizes, so carry it into every outcome.
         setPrintResults(
@@ -298,27 +319,48 @@ export function useBulkPrinting(api) {
             rowNumber: selectedValidRows[outcome.index]?.rowNumber
           }))
         )
-        if (!cancelled) {
-          setBatchId(result.batchId)
-          setBatchNumber(result.batchNumber || '')
-          setCurrentReceipt(result.receiptIds.length)
+        // The counts come from the run, not from the state captured when the
+        // button was clicked: the page reads them from this result.
+        setBatchId(result.batchId ?? null)
+        setBatchNumber(result.batchNumber || '')
+        setSucceededCount(result.succeeded ?? 0)
+        setFailedCount(result.failed ?? 0)
+        setCurrentReceipt(result.results?.length ?? 0)
 
-          const statusResult =
-            result.failed === 0
-              ? 'completed'
-              : result.succeeded === 0
-                ? 'failed'
-                : 'partially_failed'
-          setStatus(statusResult)
-        }
-        if (result.skipped > 0) {
-          const reason = result.results.at(-1)?.error || 'the printer is unavailable'
+        // The runner owns the final status: it knows whether the run was
+        // cancelled and how many receipts really made it into the batch.
+        setStatus(result.status ?? 'idle')
+
+        if (result.stopped) {
+          // The printer went away mid-batch: the remaining receipts are saved
+          // as failed so they stay in the batch and can be retried later.
+          const reason = result.stopMessage || 'the printer is unavailable'
+          const processed = result.receiptIds.length
+          const notPrinted = entries.length - processed
           return {
-            error: `Batch stopped after ${result.receiptIds.length} of ${entries.length} receipts: ${reason}. ${result.skipped} receipts were not processed.`
+            error:
+              processed === 0
+                ? `${reason} ${notPrinted} receipts were saved as failed.`
+                : `Batch stopped after ${processed} of ${entries.length} receipts: ${reason}. ${notPrinted} receipts saved as failed — retry when the printer is back.`,
+            reason:
+              result.stopped === 'printer-not-configured'
+                ? 'printer-not-configured'
+                : 'printer-disconnected',
+            succeeded: result.succeeded ?? 0,
+            failed: result.failed ?? 0,
+            batchId: result.batchId ?? null,
+            batchNumber: result.batchNumber || ''
           }
         }
-        return { cancelled }
+        return {
+          cancelled,
+          succeeded: result.succeeded ?? 0,
+          failed: result.failed ?? 0,
+          batchId: result.batchId ?? null,
+          batchNumber: result.batchNumber || ''
+        }
       } catch (error) {
+        setCancelling(false)
         setStatus('idle')
         return { error: error instanceof Error ? error.message : String(error) }
       }
@@ -392,7 +434,7 @@ export function useBulkPrinting(api) {
         setTotalReceipts(printResults.length)
         setCurrentReceipt(printResults.length)
         setStatus(failed === 0 ? 'completed' : succeeded === 0 ? 'failed' : 'partially_failed')
-        return { recovered, failed }
+        return { recovered, failed, succeeded }
       } catch (error) {
         setStatus(previousStatus)
         return { error: error instanceof Error ? error.message : String(error) }
@@ -414,8 +456,10 @@ export function useBulkPrinting(api) {
     canPrint,
     // Edit side
     editingRowNumber,
+    processing,
     // Printing side
     status,
+    cancelling,
     currentReceipt,
     totalReceipts,
     succeededCount,

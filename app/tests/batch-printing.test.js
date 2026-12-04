@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { reprintBatch, retryFailedBatch } from '../src/main/batch-printing.js'
+import { reprintBatch, retryFailedBatch, reconcileBatches } from '../src/main/batch-printing.js'
 import { createDatabaseStore, initializeUserData } from '../src/main/database.js'
 
 const PRINTER = { id: 'printer-1', name: 'Test Printer', connectionType: 'network' }
@@ -172,4 +172,93 @@ test('print results are recorded in the print history', async (t) => {
   assert.equal(history.length, 1)
   assert.equal(history[0].status, 'failed')
   assert.equal(history[0].errorMessage, 'Printer offline')
+})
+
+// A batch that an app crash left open: it was created before the first
+// receipt printed and the receipts are linked into it as they print.
+function createInterruptedBatch(store, { linked, succeeded }) {
+  for (let index = 1; index <= linked; index += 1) {
+    store.saveInvoice(
+      {
+        id: `open-${index}`,
+        invoiceNumber: `INV-OPEN${index}`,
+        invoiceDate: '2026-11-17',
+        invoiceTime: '10:30',
+        currency: 'USD'
+      },
+      [
+        {
+          id: `open-item-${index}`,
+          description: 'Delivery service',
+          quantityMilli: 1000,
+          unitPrice: 1000
+        }
+      ]
+    )
+    store.setInvoicePrintStatus(`open-${index}`, 'printing')
+    store.setInvoicePrintStatus(`open-${index}`, index <= succeeded ? 'succeeded' : 'failed')
+  }
+
+  const batch = store.createBatch(`BATCH-OPEN-${linked}`, [], {
+    totalReceipts: linked + 2,
+    status: 'printing'
+  })
+  for (let index = 1; index <= linked; index += 1) {
+    store.linkReceiptToBatch(batch.id, `open-${index}`, index - 1, succeeded, linked - succeeded)
+  }
+  return batch
+}
+
+test('an interrupted batch is closed from the receipts that were linked', (t) => {
+  const store = createTestStore(t)
+  const batch = createInterruptedBatch(store, { linked: 2, succeeded: 2 })
+
+  const reconciled = reconcileBatches({ database: store })
+
+  assert.equal(reconciled.length, 1)
+  // Two of the four planned receipts printed: the batch is incomplete.
+  assert.equal(reconciled[0].status, 'partially_failed')
+  const after = store.getBatch(batch.id)
+  assert.equal(after.status, 'partially_failed')
+  assert.equal(after.totalReceipts, 2)
+  assert.equal(after.successfulPrints, 2)
+  assert.equal(after.failedPrints, 0)
+})
+
+test('an interrupted batch where nothing printed becomes failed', (t) => {
+  const store = createTestStore(t)
+  const batch = createInterruptedBatch(store, { linked: 1, succeeded: 0 })
+
+  reconcileBatches({ database: store })
+
+  const after = store.getBatch(batch.id)
+  assert.equal(after.status, 'failed')
+  assert.equal(after.successfulPrints, 0)
+  assert.equal(after.failedPrints, 1)
+  assert.equal(after.totalReceipts, 1)
+})
+
+test('a batch that never linked a receipt becomes failed', (t) => {
+  const store = createTestStore(t)
+  const batch = store.createBatch('BATCH-EMPTY', [], { totalReceipts: 3, status: 'printing' })
+
+  reconcileBatches({ database: store })
+
+  const after = store.getBatch(batch.id)
+  assert.equal(after.status, 'failed')
+  assert.equal(after.totalReceipts, 0)
+})
+
+test('the reconciliation leaves finished batches alone and runs only once', (t) => {
+  const store = createTestStore(t)
+  const finished = createBatchWithFailure(store)
+  const open = createInterruptedBatch(store, { linked: 2, succeeded: 2 })
+
+  const first = reconcileBatches({ database: store })
+  assert.equal(first.length, 1)
+  assert.equal(first[0].id, open.id)
+
+  const second = reconcileBatches({ database: store })
+  assert.equal(second.length, 0, 'the open batch is closed now')
+  assert.equal(store.getBatch(finished.id).status, 'partially_failed', 'the finished batch is untouched')
 })
