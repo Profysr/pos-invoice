@@ -3,13 +3,12 @@ import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { CARD_PAYMENT_TYPES, DEFAULT_CARD_PAYMENT_TYPE } from '../shared/invoice.js'
+import { DEFAULT_RECEIPT_TEMPLATE_ID, isReceiptTemplateId } from '../shared/receipt-templates.js'
 
 const DEFAULT_PAGE_SIZE = 15
 const INVOICE_PRINT_STATUSES = ['not_printed', 'queued', 'printing', 'succeeded', 'failed']
 const INVOICE_PRINT_TRANSITIONS = {
-  // A receipt that was stored without ever reaching the printer can be marked
-  // failed right away: the bulk printer saves the receipts it could not print
-  // that way, so they stay in the batch and can be retried.
+  // A receipt that was stored without ever reaching the printer can be marked failed right away: the bulk printer saves the receipts it could not print that way, so they stay in the batch and can be retried.
   not_printed: ['queued', 'printing', 'failed'],
   queued: ['printing', 'failed'],
   printing: ['succeeded', 'failed'],
@@ -277,6 +276,34 @@ const migrations = [
       -- Credit or Debit, printed as "<type> Card Remit".
       ALTER TABLE invoices ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Credit';
     `
+  },
+  {
+    version: 10,
+    sql: `
+      -- Acceptance date, printed by the label scan receipt only.
+      -- Nullable like expected_delivery_date: receipts stored before this
+      -- migration have neither date.
+      ALTER TABLE invoices ADD COLUMN acceptance_date TEXT;
+    `
+  },
+  {
+    version: 11,
+    sql: `
+      -- The receipt template the receipt is printed with. It is captured when
+      -- the receipt is stored, so a reprint reproduces the same layout even
+      -- after the setting in Settings changes. Receipts stored before this
+      -- migration were printed with the label purchase receipt.
+      ALTER TABLE invoices ADD COLUMN template_id TEXT NOT NULL DEFAULT 'label-purchase-receipt';
+    `
+  },
+  {
+    version: 12,
+    sql: `
+      -- Whether the receipt prints the payment details and the receipt
+      -- details. Existing receipts keep both sections (1 = print).
+      ALTER TABLE invoices ADD COLUMN include_payment INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE invoices ADD COLUMN include_receipt INTEGER NOT NULL DEFAULT 1;
+    `
   }
 ]
 
@@ -455,7 +482,7 @@ function mapPrinter(row) {
     encoding: row.encoding,
     cutAfterPrint: Boolean(row.cut_after_print),
     partialCut: Boolean(row.partial_cut),
-    font: row.font,
+    // font: row.font,  // let the printer choose its own default font
     feedLinesAfterPrint: row.feed_lines_after_print,
     timeoutMs: row.timeout_ms,
     createdAt: row.created_at,
@@ -501,6 +528,8 @@ function mapInvoice(row, items = []) {
     destinationAddress,
     packageWeight: row.package_weight,
     expectedDeliveryDate: row.expected_delivery_date,
+    acceptanceDate: row.acceptance_date || '',
+    templateId: row.template_id || DEFAULT_RECEIPT_TEMPLATE_ID,
     trackingNumber: row.tracking_number,
     cardName: row.card_name || '',
     accountMasked: row.account_masked || '',
@@ -513,6 +542,8 @@ function mapInvoice(row, items = []) {
     ufn: row.ufn || '',
     receiptNumber: row.receipt_number || '',
     clerk: row.clerk || '',
+    includePayment: row.include_payment !== 0,
+    includeReceipt: row.include_receipt !== 0,
     senderName: row.sender_name,
     senderStreet: row.sender_street,
     senderCity: row.sender_city,
@@ -655,8 +686,8 @@ export function createDatabaseStore(databasePath) {
         throw new Error('Cut after print must be true or false')
       if (typeof partialCut !== 'boolean')
         throw new Error('Partial cut must be true or false')
-      const font = optionalText(input?.font, 'Receipt font') || 'b'
-      if (!['a', 'b'].includes(font)) {
+      const font = optionalText(input?.font, 'Receipt font')
+      if (font !== undefined && !['a', 'b'].includes(font)) {
         throw new Error('Receipt font must be "a" or "b"')
       }
       if (!Number.isInteger(feedLinesAfterPrint) || feedLinesAfterPrint < 0) {
@@ -761,6 +792,16 @@ export function createDatabaseStore(databasePath) {
       if (!paymentMethod) {
         throw new Error(`Payment type must be one of: ${CARD_PAYMENT_TYPES.join(', ')}`)
       }
+      // The template the receipt is printed with. It is captured when the
+      // receipt is stored, so a reprint reproduces the same layout.
+      const templateId = input?.templateId
+        ? requiredText(input.templateId, 'Receipt template')
+        : DEFAULT_RECEIPT_TEMPLATE_ID
+      if (!isReceiptTemplateId(templateId)) {
+        throw new Error(
+          `Receipt template "${templateId}" is not available. Choose a template in Settings.`
+        )
+      }
       if (!Array.isArray(items) || items.length === 0) {
         throw new Error('Invoice must contain at least one line item')
       }
@@ -786,11 +827,12 @@ export function createDatabaseStore(databasePath) {
                (id, invoice_number, invoice_date, invoice_time, customer_name, customer_phone,
                 customer_email, customer_address, currency, subtotal, insurance, total,
                 shipping_service, destination_city, destination_state, destination_zip,
-                package_weight, expected_delivery_date, tracking_number,
+                package_weight, expected_delivery_date, acceptance_date, tracking_number,
                 card_name, account_masked, approval, transaction_number, aid,
                 application_label, card_type, payment_method, ufn, receipt_number, clerk,
+                include_payment, include_receipt,
                 sender_name, sender_street, sender_city, sender_state, sender_zip, sender_contact,
-                insurance_label, notes, print_status, created_at, updated_at)
+                insurance_label, notes, template_id, print_status, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
@@ -799,7 +841,7 @@ export function createDatabaseStore(databasePath) {
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
                      ?, ?, ?, ?, ?,
-                     ?)
+                     ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET
                invoice_number = excluded.invoice_number,
                invoice_date = excluded.invoice_date,
@@ -818,6 +860,7 @@ export function createDatabaseStore(databasePath) {
                destination_zip = excluded.destination_zip,
                package_weight = excluded.package_weight,
                expected_delivery_date = excluded.expected_delivery_date,
+               acceptance_date = excluded.acceptance_date,
                tracking_number = excluded.tracking_number,
                card_name = excluded.card_name,
                account_masked = excluded.account_masked,
@@ -830,6 +873,8 @@ export function createDatabaseStore(databasePath) {
                ufn = excluded.ufn,
                receipt_number = excluded.receipt_number,
                clerk = excluded.clerk,
+               include_payment = excluded.include_payment,
+               include_receipt = excluded.include_receipt,
                sender_name = excluded.sender_name,
                sender_street = excluded.sender_street,
                sender_city = excluded.sender_city,
@@ -838,6 +883,7 @@ export function createDatabaseStore(databasePath) {
                sender_contact = excluded.sender_contact,
                insurance_label = excluded.insurance_label,
                notes = excluded.notes,
+               template_id = excluded.template_id,
                print_status = excluded.print_status,
                updated_at = excluded.updated_at`
           )
@@ -862,6 +908,7 @@ export function createDatabaseStore(databasePath) {
             input?.expectedDeliveryDate
               ? optionalText(input.expectedDeliveryDate, 'Expected delivery date')
               : null,
+            input?.acceptanceDate ? optionalText(input.acceptanceDate, 'Acceptance date') : null,
             optionalText(input?.trackingNumber, 'Tracking number'),
             optionalText(input?.cardName, 'Card name'),
             optionalText(input?.accountMasked, 'Account number'),
@@ -874,6 +921,8 @@ export function createDatabaseStore(databasePath) {
             optionalText(input?.ufn, 'UFN'),
             optionalText(input?.receiptNumber, 'Receipt number'),
             optionalText(input?.clerk, 'Clerk'),
+            input?.includePayment === false ? 0 : 1,
+            input?.includeReceipt === false ? 0 : 1,
             optionalText(input?.senderName, 'Sender name'),
             optionalText(input?.senderStreet, 'Sender street'),
             optionalText(input?.senderCity, 'Sender city'),
@@ -882,6 +931,7 @@ export function createDatabaseStore(databasePath) {
             optionalText(input?.senderContact, 'Sender contact'),
             optionalText(input?.insuranceLabel, 'Insurance label'),
             optionalText(input?.notes, 'Invoice notes'),
+            templateId,
             existing?.printStatus ?? 'not_printed',
             existing?.createdAt ?? timestamp,
             timestamp

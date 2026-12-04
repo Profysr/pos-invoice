@@ -45,7 +45,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
       cutAfterPrint: initialData.cutAfterPrint ?? true,
       partialCut: initialData.partialCut ?? false,
       feedLinesAfterPrint: initialData.feedLinesAfterPrint ?? 2,
-      font: initialData.font ?? 'b',
+      // font: initialData.font ?? 'b',  // font setting disabled
       timeoutMs: Number(initialData.timeoutMs) || 5000
     }
   })
@@ -80,7 +80,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
   const buildProfile = (values) => ({
     ...values,
     ...PRINT_CONFIG,
-    font: values.font,
+    // font: values.font,  // font setting disabled
     partialCut: values.partialCut === true || values.partialCut === 'true',
     ...(values.connectionType === 'network'
       ? {
@@ -246,6 +246,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
           />
         </Box>
 
+        {/* Font setting disabled
         <Box>
           <Text fw={600} size="sm" mb="xs">
             Receipt font
@@ -263,6 +264,7 @@ function PrinterSettingsSection({ initialData, onSave, onTest, saving = false, t
             {...form.getInputProps('font')}
           />
         </Box>
+        */}
 
         <Text size="xs" c="dimmed">
           Tests the values above, including unsaved changes. Save them before printing receipts.

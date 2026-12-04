@@ -45,7 +45,7 @@ const VALID_ROWS = [
     destCity: 'ALBANY',
     destState: 'MA',
     destZip: '00501',
-    service: 'USPS Ground Advantage'
+    service: 'USPS Grnd Advtg'
   },
   {
     // Empty date/time fall back to today / now; optional columns may stay empty.

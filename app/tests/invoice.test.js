@@ -244,6 +244,32 @@ test('makeReceiptData prepares every field the receipt template renders', () => 
 
   // The receipt prints a hardcoded www.usps.com, so the sender phone is gone.
   assert.equal('contact' in data.store, false)
+
+  // The switches that decide whether the payment and receipt details print.
+  assert.equal(data.includePayment, true)
+  assert.equal(data.includeReceipt, true)
+})
+
+test('the payment and receipt details switches travel with the receipt', () => {
+  const { invoice } = normalizeShippingReceiptDraft(
+    {
+      invoiceNumber: 'INV-2026-0001',
+      date: '2026-12-02',
+      time: '16:38',
+      trackingNumber: '9505515815016336289701',
+      price: '12.00',
+      includePayment: false,
+      includeReceipt: false
+    },
+    'receipt-1'
+  )
+
+  assert.equal(invoice.includePayment, false)
+  assert.equal(invoice.includeReceipt, false)
+
+  const draft = storedShippingReceiptToDraft(invoice)
+  assert.equal(draft.includePayment, false)
+  assert.equal(draft.includeReceipt, false)
 })
 
 test('the payment and receipt details round-trip through the stored draft', () => {
@@ -343,6 +369,37 @@ test('round-trips a stored receipt back into draft values', () => {
   assert.equal(draft.weightLb, '14')
   assert.equal(draft.weightOz, '6.0')
   assert.equal('insuranceAmount' in draft, false)
+})
+
+test('the stored template travels with the receipt when it is edited and printed again', () => {
+  const stored = {
+    invoiceNumber: 'INV-2026-0002',
+    invoiceDate: '2026-08-10',
+    invoiceTime: '18:06',
+    currency: 'USD',
+    trackingNumber: '9201990367007536409945',
+    subtotal: 6522,
+    templateId: 'label-scan-receipt',
+    destinationCity: 'DANBURY',
+    destinationState: 'CT',
+    destinationZip: '06810'
+  }
+
+  // Editing the receipt keeps the template it was created with, whatever the
+  // template selected in Settings is now.
+  const draft = storedShippingReceiptToDraft(stored)
+  assert.equal(draft.templateId, 'label-scan-receipt')
+
+  const payload = normalizeShippingReceiptDraft(draft, stored.id ?? 'invoice-template')
+  assert.equal(payload.invoice.templateId, 'label-scan-receipt')
+
+  // A receipt that was never given a template leaves it empty: the main
+  // process stamps the template selected in Settings when it stores it.
+  const fresh = normalizeShippingReceiptDraft(
+    { ...draft, templateId: undefined },
+    'invoice-new'
+  )
+  assert.equal(fresh.invoice.templateId, '')
 })
 
 

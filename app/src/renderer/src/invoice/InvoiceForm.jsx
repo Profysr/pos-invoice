@@ -7,13 +7,14 @@ import {
   ScrollArea,
   Select,
   Stack,
+  Switch,
   Text,
   TextInput,
   Title
 } from '@mantine/core'
-import { Fragment } from 'react'
+import { Fragment, useEffect } from 'react'
 import { IconPrinter } from '@tabler/icons-react'
-import { SHIPPING_SERVICES } from '../../../shared/shipping-services.js'
+import { PREPAID_SERVICE, SHIPPING_SERVICES } from '../../../shared/shipping-services.js'
 import { US_STATE_OPTIONS } from '../../../shared/us-states.js'
 import { CARD_PAYMENT_TYPES } from '../../../shared/invoice.js'
 
@@ -27,7 +28,8 @@ const FIELDS = {
   senderName: {
     label: 'Sender name',
     placeholder: 'DE MOSS',
-    required: true,
+    // Not collected for now: the receipt prints the sender city in its place.
+    disabled: true,
     style: { flex: '1 1 200px' }
   },
   senderStreet: {
@@ -120,6 +122,8 @@ const FIELDS = {
     placeholder: '65.22',
     description: 'Up to two decimals',
     inputMode: 'decimal',
+    // Prepaid shipments are paid up front, so the price is locked to 0.
+    disabled: (form) => form.values.service === PREPAID_SERVICE,
     required: true,
     style: { flex: '1 1 220px' }
   },
@@ -163,7 +167,15 @@ const FIELDS = {
   },
   expectedDeliveryDate: {
     label: 'Expected delivery',
-    type: 'date'
+    type: 'date',
+    // Only the label purchase template prints it.
+    disabled: (form, templateId) => templateId === 'label-scan-receipt'
+  },
+  acceptanceDate: {
+    label: 'Acceptance date',
+    type: 'date',
+    // Only the label scan template prints it.
+    disabled: (form, templateId) => templateId !== 'label-scan-receipt'
   },
   paymentMethod: {
     component: Select,
@@ -240,8 +252,7 @@ const SECTIONS = [
       { type: 'row', fields: ['senderName', 'senderStreet'] },
       { type: 'row', fields: ['senderCity', 'senderState', 'senderZip'] },
       {
-        // The sender phone is no longer printed: the receipt shows a hardcoded
-        // www.usps.com in its place. Set disabled: false to restore the fields.
+        // The sender phone is no longer printed: the receipt shows a hardcoded www.usps.com in its place. Set disabled: false to restore the fields.
         type: 'fieldset',
         legend: 'Shipping contact (optional)',
         variant: 'default',
@@ -269,12 +280,15 @@ const SECTIONS = [
         variant: 'default',
         fields: ['weightLb', 'weightOz']
       },
-      { type: 'fields', fields: ['expectedDeliveryDate'] }
+      // Both dates stay visible: the template decides which one is printed,
+      // the other one is disabled so the user sees why.
+      { type: 'fields', fields: ['expectedDeliveryDate', 'acceptanceDate'] }
     ]
   },
   {
     dividerBefore: true,
     title: 'Payment',
+    toggle: 'includePayment',
     stack: { mt: 6 },
     blocks: [
       { type: 'row', fields: ['paymentMethod', 'cardName', 'accountMasked'] },
@@ -285,25 +299,60 @@ const SECTIONS = [
   {
     dividerBefore: true,
     title: 'Receipt details',
+    toggle: 'includeReceipt',
     blocks: [{ type: 'row', props: { mt: 6 }, fields: ['ufn', 'receiptNumber', 'clerk'] }]
   }
 ]
 
-function FormField({ name, form }) {
-  const { component: Component = TextInput, description, onChange, ...props } = FIELDS[name]
+function FormField({ name, form, templateId, onFieldBlur }) {
+  const {
+    component: Component = TextInput,
+    description,
+    onChange,
+    disabled,
+    ...props
+  } = FIELDS[name]
+  const fieldDisabled = typeof disabled === 'function' ? disabled(form, templateId) : disabled
+  const inputProps = form.getInputProps(name)
+  const customOnChange = onChange ? onChange(form) : null
+
+  // The preview follows the form on blur. A select commits its value when an
+  // option is picked, so it reports the new value right away.
+  const handleBlur = (event) => {
+    inputProps.onBlur?.(event)
+    // A text input carries its value in the event; a select keeps it in the form.
+    const value =
+      Component === Select ? form.values[name] : (event?.currentTarget?.value ?? '')
+    onFieldBlur?.(name, value)
+  }
+  const handleChange = (event) => {
+    if (customOnChange) customOnChange(event)
+    else inputProps.onChange?.(event)
+    if (Component === Select) onFieldBlur?.(name, event?.currentTarget?.value ?? event)
+  }
+
   return (
     <Component
       {...props}
-      {...form.getInputProps(name)}
+      {...inputProps}
+      onChange={handleChange}
+      onBlur={handleBlur}
       {...(SHOW_DESCRIPTIONS && description ? { description } : {})}
-      {...(onChange ? { onChange: onChange(form) } : {})}
+      {...(fieldDisabled !== undefined ? { disabled: fieldDisabled } : {})}
     />
   )
 }
 
-function renderBlock(block, form, key) {
-  const fields = block.fields.map((name) => (
-    <FormField key={form.key(name)} name={name} form={form} />
+function renderBlock(block, form, key, props) {
+  const names = typeof block.fields === 'function' ? block.fields(props) : block.fields
+  const fields = names.map((name) => (
+    <FormField
+      key={form.key(name)}
+      name={name}
+      form={form}
+      templateId={props.templateId}
+      onFieldBlur={props.onFieldBlur}
+    />
   ))
   if (block.type === 'fieldset') {
     return (
@@ -327,17 +376,34 @@ function renderBlock(block, form, key) {
 function InvoiceForm({
   form,
   title = 'New receipt',
+  templateId = '',
+  onFieldBlur,
   onPrint,
   printing = false,
   buttonLabel = 'Print'
 }) {
+  // The label scan receipt has no payment or receipt details sections, so
+  // those switches are locked off for it. The label purchase receipt lets the
+  // user choose, and the template prints what the switch says.
+  const scanTemplate = templateId === 'label-scan-receipt'
+
+  // Prepaid price is always 0, whatever the field held before. The field is
+  // disabled then, so the preview is told about the new price directly.
+  const prepaid = form.values.service === PREPAID_SERVICE
+  useEffect(() => {
+    if (prepaid && form.values.price !== '0') {
+      form.setFieldValue('price', '0')
+      onFieldBlur?.('price', '0')
+    }
+  })
+
   return (
     <form
       onSubmit={(event) => event.preventDefault()}
       noValidate
       style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}
     >
-      <Group justify="space-between" align="flex-start" gap="sm" mb="sm" wrap="nowrap">
+      <Group justify="space-between" align="flex-start" gap="sm" p="sm" mb="sm" wrap="nowrap">
         <div>
           <Title order={3}>{title}</Title>
           <Text size="xs" c="dimmed">
@@ -354,19 +420,44 @@ function InvoiceForm({
         </Button>
       </Group>
 
-      <ScrollArea flex={1} mih={0} offsetScrollbars="y" scrollbarSize={8}>
+      <ScrollArea flex={1} mih={0} offsetScrollbars="y" scrollbarSize={8} p="sm">
         <Stack gap="md">
           {SECTIONS.map((section) => {
-            const blocks = section.blocks
+            const locked = Boolean(section.toggle) && scanTemplate
+            const enabled = section.toggle ? Boolean(form.values[section.toggle]) : true
+            const blocks = (enabled && !locked ? section.blocks : [])
               .filter((block) => !block.disabled)
-              .map((block, index) => renderBlock(block, form, index))
+              .map((block, index) =>
+                renderBlock(block, form, index, { templateId, onFieldBlur })
+              )
+            const heading = (
+              <Title order={4} className={section.titleClassName}>
+                {section.title}
+              </Title>
+            )
             return (
               <Fragment key={section.title}>
                 {section.dividerBefore ? <Divider /> : null}
                 <section className={section.className}>
-                  <Title order={4} className={section.titleClassName}>
-                    {section.title}
-                  </Title>
+                  {section.toggle ? (
+                    <Flex justify="space-between" align="center" gap="xs">
+                      {heading}
+                      <Switch
+                        size="sm"
+                        label={locked ? 'Not in this template' : 'Include'}
+                        checked={locked ? false : enabled}
+                        disabled={locked}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked
+                          form.setFieldValue(section.toggle, checked)
+                          // A switch is a deliberate choice, so the preview follows it right away.
+                          onFieldBlur?.(section.toggle, checked)
+                        }}
+                      />
+                    </Flex>
+                  ) : (
+                    heading
+                  )}
                   {section.stack ? (
                     <Stack gap="xs" {...section.stack}>
                       {blocks}

@@ -200,6 +200,8 @@ export function normalizeShippingReceiptDraft(values, id) {
   const shipping = buildShippingReceiptFields(values)
   const invoice = {
     id: requiredText(id, 'Receipt id'),
+    // The template the receipt is printed with. Empty means "not chosen yet": the main process stamps the template selected in Settings when it stores the receipt.
+    templateId: optionalText(values?.templateId, 'Receipt template'),
     invoiceNumber: requiredText(values?.invoiceNumber, 'Reference number'),
     invoiceDate: requiredText(values?.date, 'Date'),
     invoiceTime: requiredText(values?.time, 'Time'),
@@ -212,6 +214,10 @@ export function normalizeShippingReceiptDraft(values, id) {
     shippingService: optionalText(values?.service, 'Shipping service'),
     ...shipping,
     expectedDeliveryDate: optionalText(values?.expectedDeliveryDate, 'Expected delivery'),
+    acceptanceDate: optionalText(values?.acceptanceDate, 'Acceptance date'),
+    // The form switches that decide whether these sections are printed.
+    includePayment: values?.includePayment !== false,
+    includeReceipt: values?.includeReceipt !== false,
     trackingNumber: requiredText(values?.trackingNumber, 'Tracking number'),
     cardName: optionalText(values?.cardName, 'Card name'),
     accountMasked: optionalText(values?.accountMasked, 'Account number'),
@@ -311,7 +317,8 @@ export function makeReceiptData(values) {
 
   return {
     store: {
-      name: values.senderName || '',
+      // The sender name is not collected anymore: the header shows the city.
+      name: values.senderCity || '',
       address: values.senderStreet || '',
       city: values.senderCity || '',
       state: values.senderState || '',
@@ -325,9 +332,9 @@ export function makeReceiptData(values) {
     shipping: {
       destination: destinationAddress,
       expectedDelivery: formatReceiptDate(values.expectedDeliveryDate || ''),
+      acceptanceDate: formatReceiptDate(values.acceptanceDate || ''),
       trackingNumber: groupTrackingNumber(values.trackingNumber || ''),
-      // Unspaced copy: the tracking QR encodes a URL, which cannot carry the
-      // grouped spaces the printed tracking number uses.
+      // Unspaced copy: the tracking QR encodes a URL, which cannot carry the grouped spaces the printed tracking number uses.
       trackingNumberRaw: values.trackingNumber || '',
       weight: packageWeight
     },
@@ -336,6 +343,10 @@ export function makeReceiptData(values) {
     shippingFrom,
     destinationAddress,
     packageWeight,
+    // Template switches: the receipt template prints the payment and the
+    // receipt details only when these are on.
+    includePayment: values.includePayment !== false,
+    includeReceipt: values.includeReceipt !== false,
     payment: {
       cardName: values.cardName || '',
       accountMasked: maskAccountNumber(values.accountMasked),
@@ -362,6 +373,8 @@ export function storedShippingReceiptToDraft(invoice) {
 
   return {
     invoiceNumber: invoice.invoiceNumber,
+    // The stored template travels with the draft: editing a receipt and printing it again must use the layout it was created with.
+    templateId: invoice.templateId || '',
     date: invoice.invoiceDate,
     time: invoice.invoiceTime,
     currency: invoice.currency,
@@ -375,6 +388,9 @@ export function storedShippingReceiptToDraft(invoice) {
     senderContact: invoice.senderContact || '',
     ...contact,
     expectedDeliveryDate: invoice.expectedDeliveryDate || '',
+    acceptanceDate: invoice.acceptanceDate || '',
+    includePayment: invoice.includePayment !== false,
+    includeReceipt: invoice.includeReceipt !== false,
     service: invoice.shippingService || '',
     destCity: invoice.destinationCity || '',
     destState: invoice.destinationState || '',

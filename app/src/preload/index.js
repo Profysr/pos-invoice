@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('invoiceApi', {
   testPrinter: (values) => ipcRenderer.invoke('printer:test', values),
   getSpreadsheetTemplate: () => ipcRenderer.invoke('spreadsheet:template'),
   parseSpreadsheet: (buffer) => ipcRenderer.invoke('spreadsheet:parse', { buffer }),
+  getReceiptTemplate: () => ipcRenderer.invoke('receipt-template:get'),
+  saveReceiptTemplate: (id) => ipcRenderer.invoke('receipt-template:save', id),
   listInvoices: (options) => ipcRenderer.invoke('invoice:list', options),
   getInvoice: (id) => ipcRenderer.invoke('invoice:get', id),
   deleteInvoice: (id) => ipcRenderer.invoke('invoice:delete', id),

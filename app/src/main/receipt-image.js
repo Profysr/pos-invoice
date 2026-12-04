@@ -21,7 +21,9 @@ export function renderReceiptPng(receipt, printer) {
   if (!receipt) throw new Error('Missing receipt data')
   const { ops, profile } = buildReceiptDocument({
     receiptData: makeReceiptData(receipt),
-    printer
+    printer,
+    // The receipt row is the source of truth: a reprint reproduces the layout the receipt was created with.
+    templateId: receipt.templateId
   })
   return opsToPng(ops, profile, undefined, { scale: PNG_SCALE })
 }

@@ -15,7 +15,7 @@ import { RECEIPT_VALIDATORS } from '../../../../shared/invoice-validation.js'
 
 export { REQUIRED_FIELDS }
 
-const MAX_ROWS_PER_BATCH = 100
+const MAX_ROWS_PER_BATCH = 200
 
 function pad(part) {
   return String(part).padStart(2, '0')

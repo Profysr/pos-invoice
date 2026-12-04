@@ -11,8 +11,8 @@ function isSpreadsheet(fileName) {
 }
 
 // Two grouped state objects:
-//   csv: file selection, parsing, validation, per-row selection
-//   print: printing lifecycle (status, current/total, succeeded/failed)
+// csv: file selection, parsing, validation, per-row selection
+// print: printing lifecycle (status, current/total, succeeded/failed)
 export function useBulkPrinting(api) {
   // --- CSV / validation state ---
   const [csvFile, setCsvFile] = useState(null)

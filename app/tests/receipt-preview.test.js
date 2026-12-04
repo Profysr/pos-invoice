@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   buildReceiptDocument,
-  buildReceiptPreviewHtml
+  buildReceiptPreviewHtml,
+  buildReceiptPreviewParts
 } from '../src/shared/receipt.js'
 import { encodeReceipt } from '../src/main/receipt-printing.js'
 import { makeReceiptData } from '../src/shared/invoice.js'
@@ -45,6 +46,19 @@ test('preview HTML is a complete document built from canonical operations', () =
   assert.ok(html.includes('Prepaid Mail'), 'product visible in preview')
   assert.ok(html.includes('Card Name: MasterCard'), 'payment details visible in preview')
   assert.ok(!html.includes('Prepaid Mail@'), 'internal marker never reaches preview')
+})
+
+test('the preview splits into a stylesheet and markup for the shadow root', () => {
+  const { ops, profile } = buildReceiptDocument({ receiptData: makeReceiptData(receipt), printer })
+  const { style, body } = buildReceiptPreviewParts({ ops, profile })
+
+  // A shadow root has no body element: the document's body rule becomes the
+  // rule of the surface that wraps the receipt.
+  assert.match(style, /\.receipt-preview-surface\{/)
+  assert.doesNotMatch(style, /body\{/)
+  assert.match(style, /\.paper\{/)
+  assert.match(body, /class="paper"/)
+  assert.ok(body.includes('Prepaid Mail'), 'product visible in the markup')
 })
 
 test('preview HTML carries the template logo raster', () => {

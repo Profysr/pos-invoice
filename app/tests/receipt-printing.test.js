@@ -231,6 +231,18 @@ test('sendReceipt prints to a controlled TCP server exactly once', async (t) => 
   assert.ok(received.toString('latin1').includes('Prepaid Mail'), 'receipt body delivered')
 })
 
+test('encodeReceipt prints the selected template', async () => {
+  const purchase = await encodeReceipt(makeReceiptData(receipt), printer, 'label-purchase-receipt')
+  const scan = await encodeReceipt(makeReceiptData(receipt), printer, 'label-scan-receipt')
+
+  const purchaseText = purchase.toString('latin1')
+  const scanText = scan.toString('latin1')
+
+  assert.ok(purchaseText.includes('Insurance'), 'purchase receipt has the insurance section')
+  assert.ok(!scanText.includes('Insurance'), 'scan receipt has no insurance section')
+  assert.ok(scanText.includes('TO REPORT AN ISSUE'), 'scan receipt has its own footer')
+})
+
 test('encodePrinterTest sends two short lines instead of a full receipt', () => {
   const bytes = encodePrinterTest('USB 0x4b8:0x202')
   const text = bytes.toString('latin1')

@@ -26,7 +26,7 @@ test('initializes user-data paths and applies database migrations', (t) => {
   assert.equal(existsSync(paths.database), true)
   assert.equal(existsSync(paths.uploads), true)
   assert.equal(existsSync(paths.backups), true)
-  assert.equal(store.getVersion(), 9)
+  assert.equal(store.getVersion(), 12)
 })
 
 test('stores settings, company metadata, and printer profiles', (t) => {
@@ -127,6 +127,9 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
     destinationState: 'CT',
     destinationZip: '06810',
     packageWeight: '14 lb 6 oz',
+    expectedDeliveryDate: '2026-11-20',
+    acceptanceDate: '2026-11-18',
+    includePayment: false,
     trackingNumber: '9201990367007536409945'
   }
   const items = [
@@ -144,6 +147,10 @@ test('saves, calculates, updates, lists, and deletes an invoice', (t) => {
   assert.equal(saved.insurance, 0)
   assert.equal(saved.total, 1500)
   assert.equal(saved.currency, 'USD')
+  assert.equal(saved.expectedDeliveryDate, '2026-11-20')
+  assert.equal(saved.acceptanceDate, '2026-11-18')
+  assert.equal(saved.includePayment, false)
+  assert.equal(saved.includeReceipt, true)
   assert.equal(saved.senderName, 'DE MOSS')
   assert.equal(saved.senderStreet, '5800 Corporate Dr')
   assert.equal(saved.senderCity, 'Houston')
@@ -244,6 +251,47 @@ test('the payment type defaults to Credit and rejects anything else', (t) => {
   assert.throws(
     () => store.saveInvoice({ ...invoice, paymentMethod: 'Cash' }, items),
     /Payment type must be one of/
+  )
+})
+
+test('the receipt template is stored with the receipt', (t) => {
+  const { store } = createTestStore(t)
+  const invoice = {
+    id: 'invoice-template',
+    invoiceNumber: 'INV-TPL-001',
+    invoiceDate: '2026-12-04',
+    invoiceTime: '10:30',
+    currency: 'USD',
+    trackingNumber: '9505515815016336289701'
+  }
+  const items = [
+    { id: 'item-template', description: 'Delivery service', quantityMilli: 1000, unitPrice: 1000 }
+  ]
+
+  // Receipts stored before templates became selectable keep the layout the
+  // app printed back then.
+  assert.equal(store.saveInvoice(invoice, items).templateId, 'label-purchase-receipt')
+
+  const scan = store.saveInvoice(
+    { ...invoice, id: 'invoice-template-scan', templateId: 'label-scan-receipt' },
+    [{ ...items[0], id: 'item-template-scan' }]
+  )
+  assert.equal(scan.templateId, 'label-scan-receipt')
+  assert.equal(store.getInvoice('invoice-template-scan').templateId, 'label-scan-receipt')
+  assert.equal(
+    store.listInvoices().rows.find((row) => row.id === 'invoice-template-scan').templateId,
+    'label-scan-receipt'
+  )
+
+  // An unknown template is refused at the trust boundary instead of being
+  // stored and failing later, when the receipt is printed.
+  assert.throws(
+    () =>
+      store.saveInvoice(
+        { ...invoice, id: 'invoice-template-unknown', templateId: 'does-not-exist' },
+        [{ ...items[0], id: 'item-template-unknown' }]
+      ),
+    /Receipt template "does-not-exist" is not available/
   )
 })
 
@@ -643,7 +691,7 @@ test('legacy system printer rows survive migrations to version 6', (t) => {
   const paths = initializeUserData(root)
   store = createDatabaseStore(paths.database)
 
-  assert.equal(store.getVersion(), 9, 'database migrated to version 9')
+  assert.equal(store.getVersion(), 12, 'database migrated to version 12')
   const printer = store.getPrinter('legacy')
   assert.ok(printer, 'legacy system printer row preserved')
   assert.equal(printer.connectionType, 'system', 'legacy connection type preserved')

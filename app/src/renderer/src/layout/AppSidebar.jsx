@@ -13,7 +13,6 @@ const navItems = [
 function AppSidebar({
   activeView,
   onNavigate,
-  onOpenSettings,
   collapsed = true,
   onToggle = () => {}
 }) {
@@ -33,7 +32,7 @@ function AppSidebar({
       <ScrollArea style={{ flex: '1 1 auto', minHeight: 0 }} offsetScrollbars="y">
         <nav className="app-sidebar-nav" aria-label="Main navigation">
           {navItems.map(({ id, label, icon: Icon }) => {
-            const isActive = id !== 'settings' && activeView === id
+            const isActive = activeView === id
             const isHighlighted = isActive || hovered === id
             return (
               <NavLink
@@ -46,8 +45,7 @@ function AppSidebar({
                 active={isActive}
                 onClick={() => {
                   setHovered(null)
-                  if (id === 'settings') onOpenSettings()
-                  else onNavigate(id)
+                  onNavigate(id)
                 }}
                 onMouseEnter={() => setHovered(id)}
                 onMouseLeave={() => setHovered(null)}

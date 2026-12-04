@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildReceiptDocument, RECEIPT_TEMPLATE, buildPrinterProfile } from '../src/shared/receipt.js'
+import { buildReceiptDocument, buildPrinterProfile } from '../src/shared/receipt.js'
+import { getReceiptTemplate } from '../src/shared/receipt-templates.js'
 import { encodeEscPos, profiles } from 'retail-print-kit'
 import { makeReceiptData } from '../src/shared/invoice.js'
 import iconv from 'iconv-lite'
+
+const RECEIPT_TEMPLATE = getReceiptTemplate('label-purchase-receipt').template
 
 const receipt = {
   senderName: 'DE MOSS',

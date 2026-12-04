@@ -5,7 +5,7 @@ export const PRINT_CONFIG = {
   paperWidthMm: 80,
   printableWidthMm: 72,
   characterWidth: 48,
-  font: 'b'
+  // font: 'b',  // let the printer choose its own default font
 }
 
 export const PAPER_PRESETS = {

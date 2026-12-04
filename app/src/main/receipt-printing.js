@@ -9,10 +9,11 @@ import { createPrinterTransport, sendBytes } from './printer-transport.js'
  *
  * @param {object} receiptData - template-ready data from makeReceiptData()
  * @param {object} printer - printer profile { characterWidth, paperWidthMm, ... }
+ * @param {string} [templateId] - receipt template id from the registry
  * @returns {Promise<Buffer>} ESC/POS bytes ready to send over LAN or USB
  */
-export async function encodeReceipt(receiptData, printer) {
-  const { ops, profile } = buildReceiptDocument({ receiptData, printer })
+export async function encodeReceipt(receiptData, printer, templateId) {
+  const { ops, profile } = buildReceiptDocument({ receiptData, printer, templateId })
   return encodeEscPos(ops, profile)
 }
 
@@ -42,11 +43,12 @@ export function encodePrinterTest(target) {
  * Accepts a DB-shaped invoice; converts it to template-ready data via
  * makeReceiptData() before rendering.
  *
+ * @param {string} [templateId] - receipt template id from the registry
  * @returns {Promise<{ ok, bytes, message }>}
  */
-export async function sendReceipt(receipt, printer) {
+export async function sendReceipt(receipt, printer, templateId) {
   const receiptData = makeReceiptData(receipt)
-  const bytes = await encodeReceipt(receiptData, printer)
+  const bytes = await encodeReceipt(receiptData, printer, templateId)
   const transport = createPrinterTransport(printer)
   return sendBytes(transport, bytes)
 }

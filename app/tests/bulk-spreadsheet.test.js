@@ -56,7 +56,7 @@ test('spreadsheet template: dropdowns cover every state and the services', async
   deepStrictEqual(stateCodes, US_STATE_CODES)
   deepStrictEqual(serviceList.formulae[0].replace(/"/g, '').split(','), [
     'Priority Mail',
-    'USPS Ground Advantage',
+    'USPS Grnd Advtg',
     'Prepaid Mail'
   ])
 })
