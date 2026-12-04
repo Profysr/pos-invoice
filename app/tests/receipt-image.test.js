@@ -32,7 +32,7 @@ const receipt = {
 
 const printer = { characterWidth: 42, paperWidthMm: 80, printableWidthMm: 72, dotDensity: 8 }
 
-test('renderReceiptPng returns a 1-bit PNG of the receipt', () => {
+test('renderReceiptPng returns an anti-aliased 8-bit greyscale PNG of the receipt', () => {
   const png = renderReceiptPng(receipt, printer)
 
   assert.deepEqual(
@@ -40,8 +40,10 @@ test('renderReceiptPng returns a 1-bit PNG of the receipt', () => {
     [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
     'PNG signature'
   )
-  assert.equal(png.subarray(24, 26)[0], 1, 'one bit per pixel')
+  assert.equal(png.subarray(24, 26)[0], 8, 'eight bits per pixel')
   assert.equal(png.subarray(24, 26)[1], 0, 'greyscale without colour')
+  // Full paper width: 576 dots x 2 px per dot. The print-area margins are printer-only.
+  assert.equal(png.readUInt32BE(16), 1152, 'width in pixels')
   assert.ok(png.length > 1000, 'receipt has content')
 })
 
