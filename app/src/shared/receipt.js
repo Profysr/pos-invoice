@@ -27,6 +27,7 @@ export {
   DEFAULT_RECEIPT_TEMPLATE_ID,
   RECEIPT_TEMPLATE_SETTING_KEY,
   getReceiptTemplate,
+  getReceiptTemplateName,
   isReceiptTemplateId
 } from './receipt-templates.js'
 
@@ -38,8 +39,7 @@ export {
  * @returns {object} profile for retail-print-kit render()
  */
 export function buildPrinterProfile(printer) {
-  // const config = paperPreset(printer?.paperWidthMm)
-  // Coerce to a real boolean: the settings form sends 'true'/'false' strings.
+  // const config = paperPreset(printer?.paperWidthMm) Coerce to a real boolean: the settings form sends 'true'/'false' strings.
   const partialCut = printer?.partialCut === true || printer?.partialCut === 'true'
   return {
     ...profiles['epson-tm-t88'],

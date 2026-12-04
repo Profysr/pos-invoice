@@ -68,14 +68,18 @@ function resolvePrinter(payloadPrinter) {
   return isPrintableProfile(printer) ? printer : null
 }
 
-// The receipt template the user selected in Settings. An unknown id falls ack to the default in the template registry.
+// The receipt template the user selected in Settings. A setting that points
+// at a template which is no longer in the registry falls back to the default,
+// so the app stays usable; stored receipts keep their own template.
 function receiptTemplateId() {
-  return database.getSetting(RECEIPT_TEMPLATE_SETTING_KEY) ?? DEFAULT_RECEIPT_TEMPLATE_ID
+  const id = database.getSetting(RECEIPT_TEMPLATE_SETTING_KEY)
+  return isReceiptTemplateId(id) ? id : DEFAULT_RECEIPT_TEMPLATE_ID
 }
 
-// Print one receipt with the selected template.
+// Print one receipt with the template stored on the receipt. A receipt
+// without one (never stored) falls back to the current setting.
 function sendWithTemplate(receipt, printer) {
-  return batchSend()(receipt, printer, receiptTemplateId())
+  return batchSend()(receipt, printer, receipt?.templateId || receiptTemplateId())
 }
 
 // The printer to print with, or a clear failure when the app has none. Used by
@@ -231,6 +235,13 @@ function registerIpcHandlers() {
     return { ...invoice, invoiceNumber: database.nextInvoiceNumber() }
   }
 
+  // Stamp the template the receipt is printed with. A receipt that already carries one keeps it (editing a receipt never changes its layout); a new one captures the template selected in Settings at this moment.
+  function withReceiptTemplate(invoice) {
+    if (!invoice) return invoice
+    if (invoice.templateId) return invoice
+    return { ...invoice, templateId: receiptTemplateId() }
+  }
+
   ipcMain.handle('invoice:bootstrap', async () => {
     const company = companyRecord()
     const printer = database.getPrinter('default')
@@ -291,7 +302,10 @@ function registerIpcHandlers() {
 
   ipcMain.handle('invoice:print', async (_event, payload) => {
     assertInvoicePayload(payload)
-    const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
+    const saved = database.saveInvoice(
+      withReceiptTemplate(withInvoiceNumber(payload.invoice)),
+      payload.items
+    )
     database.setInvoicePrintStatus(saved.id, 'printing')
 
     // The renderer fetches the printer configuration once per batch and passes it along so we do not re-read SQLite on every receipt. Fall back to the stored printer for single-invoice callers that do not supply one.
@@ -375,7 +389,10 @@ function registerIpcHandlers() {
   // receipts saved after the printer went away).
   ipcMain.handle('invoice:save', async (_event, payload) => {
     assertInvoicePayload(payload)
-    const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
+    const saved = database.saveInvoice(
+      withReceiptTemplate(withInvoiceNumber(payload.invoice)),
+      payload.items
+    )
     if (payload.printStatus) {
       database.setInvoicePrintStatus(saved.id, payload.printStatus)
     }
@@ -417,7 +434,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('receipt:generate-png', async (_event, payload) => {
     const printer = configuredPrinter()
-    const pngBuffer = renderReceiptPng(payload?.receipt, printer, receiptTemplateId())
+    const pngBuffer = renderReceiptPng(payload?.receipt, printer)
     return { ok: true, pngData: pngBuffer.toString('base64') }
   })
 
@@ -426,7 +443,7 @@ function registerIpcHandlers() {
     // rendered before we know there is one.
     const printer = configuredPrinter()
     const { receipt, filename } = payload
-    const pngBuffer = renderReceiptPng(receipt, printer, receiptTemplateId())
+    const pngBuffer = renderReceiptPng(receipt, printer)
     return savePngToFile(pngBuffer, filename)
   })
 
@@ -439,11 +456,10 @@ function registerIpcHandlers() {
     }
 
     // Rendered up front so a cancelled dialog never leaves a half-written
-    // archive behind.
-    const templateId = receiptTemplateId()
+    // archive behind. Every receipt carries its own template.
     const images = receipts.map((receipt) => ({
       name: receipt.filename,
-      png: renderReceiptPng(receipt.receipt, printer, templateId)
+      png: renderReceiptPng(receipt.receipt, printer)
     }))
 
     const result = await dialog.showSaveDialog({

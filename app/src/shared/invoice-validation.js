@@ -18,7 +18,6 @@ export const RECEIPT_FIELD_LABELS = {
   trackingNumber: 'Tracking number',
   price: 'Price',
   service: 'Service',
-  senderName: 'Sender name',
   senderStreet: 'Sender street',
   senderCity: 'Sender city',
   senderState: 'Sender state',
@@ -29,6 +28,7 @@ export const RECEIPT_FIELD_LABELS = {
   weightLb: 'Weight (lb)',
   weightOz: 'Weight (oz)',
   expectedDeliveryDate: 'Expected delivery',
+  acceptanceDate: 'Acceptance date',
   paymentMethod: 'Payment type'
 }
 
@@ -102,7 +102,6 @@ export const RECEIPT_VALIDATORS = {
     (SHIPPING_SERVICES.includes(text(value))
       ? null
       : `Service must be one of: ${SHIPPING_SERVICES.join(', ')}`),
-  senderName: (value) => required(value, 'Sender name'),
   senderStreet: (value) => required(value, 'Sender street'),
   senderCity: (value) => required(value, 'Sender city'),
   senderState: (value) => required(value, 'Sender state') ?? stateError(value, 'Sender state'),
@@ -115,6 +114,8 @@ export const RECEIPT_VALIDATORS = {
   weightOz: (value) => weightOzError(value),
   expectedDeliveryDate: (value) =>
     text(value) === '' ? null : isRealDate(value) ? null : 'Expected delivery must be yyyy-mm-dd',
+  acceptanceDate: (value) =>
+    text(value) === '' ? null : isRealDate(value) ? null : 'Acceptance date must be yyyy-mm-dd',
   paymentMethod: (value) => {
     const method = text(value)
     if (!method) return null

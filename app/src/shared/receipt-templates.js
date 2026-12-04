@@ -33,12 +33,26 @@ export function isReceiptTemplateId(id) {
 }
 
 /**
- * Look up a template by id. An unknown or missing id falls back to the
- * default, so a stale setting can never stop a receipt from printing.
+ * Look up a template by id.
+ *
+ * An empty id means "nothing chosen yet" and resolves to the default. An
+ * unknown id is an error: a receipt that points at a removed template must
+ * not silently print in a different layout.
  */
 export function getReceiptTemplate(id) {
-  return (
-    RECEIPT_TEMPLATES.find((entry) => entry.id === id) ??
-    RECEIPT_TEMPLATES.find((entry) => entry.id === DEFAULT_RECEIPT_TEMPLATE_ID)
-  )
+  if (!id) {
+    return RECEIPT_TEMPLATES.find((entry) => entry.id === DEFAULT_RECEIPT_TEMPLATE_ID)
+  }
+  const entry = RECEIPT_TEMPLATES.find((candidate) => candidate.id === id)
+  if (!entry) {
+    throw new Error(`Receipt template "${id}" is not available. Choose a template in Settings.`)
+  }
+  return entry
+}
+
+/**
+ * The display name of a template id. Never throws: the History table has to render rows whose template was removed from the registry.
+ */
+export function getReceiptTemplateName(id) {
+  return RECEIPT_TEMPLATES.find((entry) => entry.id === id)?.name ?? id ?? ''
 }
