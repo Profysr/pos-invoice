@@ -321,15 +321,16 @@ export function useBulkPrinting(api) {
           setStatus(statusResult)
         }
         if (result.stopped) {
-          // The printer went away mid-batch: the remaining receipts are not
-          // saved and the user is told to check the printer in Settings.
+          // The printer went away mid-batch: the remaining receipts are saved
+          // as failed so they stay in the batch and can be retried later.
           const reason = result.stopMessage || 'the printer is unavailable'
           const processed = result.receiptIds.length
+          const notPrinted = entries.length - processed
           return {
             error:
               processed === 0
-                ? `${reason} ${result.skipped} receipts were not processed.`
-                : `Batch stopped after ${processed} of ${entries.length} receipts: ${reason}. ${result.skipped} receipts were not processed.`,
+                ? `${reason} ${notPrinted} receipts were saved as failed.`
+                : `Batch stopped after ${processed} of ${entries.length} receipts: ${reason}. ${notPrinted} receipts saved as failed — retry when the printer is back.`,
             reason:
               result.stopped === 'printer-not-configured'
                 ? 'printer-not-configured'

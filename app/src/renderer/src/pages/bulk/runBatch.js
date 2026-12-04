@@ -126,9 +126,33 @@ export async function runBatchPrint({
   let stopMessage = ''
 
   // 1. Save + print each invoice sequentially (printInvoice saves + prints atomically).
+  let printerGone = false
   for (let i = 0; i < entries.length; i++) {
     if (onCancelled()) {
       return { succeeded, failed, skipped, receiptIds, results, cancelled: true, batchId: null, stopped, stopMessage }
+    }
+
+    const entry = entries[i]
+    const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+    // Once the printer is gone, remaining receipts are saved as failed so they
+    // stay in the batch and can be retried later — they are not skipped.
+    if (printerGone) {
+      try {
+        const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
+        const saved = await api.saveInvoice({ ...payload, printStatus: 'failed' })
+        receiptIds.push(saved.invoice.id)
+        failed++
+        const outcome = { index: i, entry, status: 'failed', invoiceId: saved.invoice.id, error: stopMessage }
+        results.push(outcome)
+        if (onProgress) onProgress(outcome)
+      } catch (error) {
+        failed++
+        const outcome = { index: i, entry, status: 'failed', invoiceId, error: error instanceof Error ? error.message : String(error) }
+        results.push(outcome)
+        if (onProgress) onProgress(outcome)
+      }
+      continue
     }
 
     // The printer is checked before every receipt: without one, no receipt is
@@ -139,18 +163,32 @@ export async function runBatchPrint({
     } catch (error) {
       stopped = 'printer-not-configured'
       stopMessage = `The printer could not be read: ${error instanceof Error ? error.message : String(error)}`
-      skipped = entries.length - i
-      break
+      printerGone = true
     }
-    if (!activePrinter) {
+    if (!printerGone && !activePrinter) {
       stopped = 'printer-not-configured'
       stopMessage = 'The printer is no longer configured. Open Settings and configure your printer.'
-      skipped = entries.length - i
-      break
+      printerGone = true
     }
 
-    const entry = entries[i]
-    const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    if (printerGone) {
+      // Save this entry as failed without attempting to print.
+      try {
+        const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
+        const saved = await api.saveInvoice({ ...payload, printStatus: 'failed' })
+        receiptIds.push(saved.invoice.id)
+        failed++
+        const outcome = { index: i, entry, status: 'failed', invoiceId: saved.invoice.id, error: stopMessage }
+        results.push(outcome)
+        if (onProgress) onProgress(outcome)
+      } catch (error) {
+        failed++
+        const outcome = { index: i, entry, status: 'failed', invoiceId, error: error instanceof Error ? error.message : String(error) }
+        results.push(outcome)
+        if (onProgress) onProgress(outcome)
+      }
+      continue
+    }
 
     if (onProgress) onProgress({ index: i, entry, status: 'printing', invoiceId })
 
@@ -186,12 +224,11 @@ export async function runBatchPrint({
     }
     if (onProgress) onProgress(results[results.length - 1])
     if (result.print.fatal) {
-      // The printer is gone: stop here instead of saving receipt after receipt
-      // that can never be printed.
+      // The printer is gone: save remaining receipts as failed instead of
+      // skipping them, so they stay in the batch and can be retried later.
       stopped = 'printer-unreachable'
       stopMessage = result.print.message
-      skipped = entries.length - i - 1
-      break
+      printerGone = true
     }
   }
 

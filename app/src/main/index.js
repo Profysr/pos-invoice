@@ -15,6 +15,23 @@ import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
 import { renderReceiptPng } from './receipt-image.js'
 import { defaultPrinterProfile, isPrintableProfile } from '../shared/paper.js'
 
+// TESTING: when true, every print sends a short test ESC job instead of the
+// full receipt, so batch logic can be tested without wasting paper.
+// Set to false to restore real receipt printing.
+const TESTING = true
+
+async function sendTestBytes(receipt, printer) {
+  const target = printerTarget(printer)
+  const bytes = encodePrinterTest(target)
+  const transport = createPrinterTransport(printer)
+  await sendBytes(transport, bytes)
+  return { ok: true, bytes: bytes.length, message: `Test bytes sent to ${target}.` }
+}
+
+function batchSend() {
+  return TESTING ? sendTestBytes : sendReceipt
+}
+
 const { autoUpdater } = updater
 let database
 let paths
@@ -283,7 +300,7 @@ function registerIpcHandlers() {
 
     try {
       // One direct LAN/USB pipeline for every configured printer.
-      const result = await sendReceipt(saved, printer)
+      const result = await batchSend()(saved, printer)
 
       database.recordPrintResult({
         id: randomUUID(),
@@ -332,9 +349,14 @@ function registerIpcHandlers() {
 
   // Save an invoice without printing. Used by bulk printing so receipts can be
   // stored first, edited if needed, and printed later (including crash recovery).
+  // `printStatus` optionally sets the invoice's print status (e.g. 'failed' for
+  // receipts saved after the printer went away).
   ipcMain.handle('invoice:save', async (_event, payload) => {
     assertInvoicePayload(payload)
     const saved = database.saveInvoice(withInvoiceNumber(payload.invoice), payload.items)
+    if (payload.printStatus) {
+      database.setInvoicePrintStatus(saved.id, payload.printStatus)
+    }
     return {
       invoice: database.getInvoice(saved.id)
     }
@@ -416,11 +438,11 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:reprint', async (_event, batchId) => {
-    return reprintBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
+    return reprintBatch({ database, batchId, printer: requirePrinter(), send: batchSend() })
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: sendReceipt })
+    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: batchSend() })
   })
 }
 
