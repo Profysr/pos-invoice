@@ -23,7 +23,7 @@ import {
 // TESTING: when true, every print sends a short test ESC job instead of the
 // full receipt, so batch logic can be tested without wasting paper.
 // Set to false to restore real receipt printing.
-const TESTING = true
+const TESTING = false
 
 async function sendTestBytes(receipt, printer) {
   const target = printerTarget(printer)
@@ -171,12 +171,8 @@ function registerUpdateHandlers() {
   }
 
   autoUpdater.on('checking-for-update', () => send({ status: 'checking' }))
-  autoUpdater.on('update-available', (info) =>
-    send({ status: 'available', version: info.version })
-  )
-  autoUpdater.on('update-not-available', (info) =>
-    send({ status: 'none', version: info.version })
-  )
+  autoUpdater.on('update-available', (info) => send({ status: 'available', version: info.version }))
+  autoUpdater.on('update-not-available', (info) => send({ status: 'none', version: info.version }))
   autoUpdater.on('download-progress', (progress) =>
     send({ status: 'downloading', progress: progress.percent })
   )
@@ -416,7 +412,13 @@ function registerIpcHandlers() {
 
   ipcMain.handle('batch:update-progress', async (_event, payload) => {
     const { batchId, status, successfulPrints, failedPrints, totalReceipts } = payload
-    return database.updateBatchProgress(batchId, status, successfulPrints, failedPrints, totalReceipts)
+    return database.updateBatchProgress(
+      batchId,
+      status,
+      successfulPrints,
+      failedPrints,
+      totalReceipts
+    )
   })
 
   // Links one printed receipt into its batch and stores the running counters
@@ -494,7 +496,12 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:retry-failed', async (_event, batchId) => {
-    return retryFailedBatch({ database, batchId, printer: requirePrinter(), send: sendWithTemplate })
+    return retryFailedBatch({
+      database,
+      batchId,
+      printer: requirePrinter(),
+      send: sendWithTemplate
+    })
   })
 }
 
