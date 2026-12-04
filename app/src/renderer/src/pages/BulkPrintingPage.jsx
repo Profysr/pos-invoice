@@ -45,13 +45,12 @@ export default function BulkPrintingPage() {
     processing,
     // Printing side
     status,
+    cancelling,
     currentReceipt,
     totalReceipts,
     succeededCount,
     failedCount,
     progress,
-    batchId,
-    batchNumber,
     printQueue,
     currentPrintingIndex,
     // Actions
@@ -116,28 +115,30 @@ export default function BulkPrintingPage() {
       })
       return
     }
+    // The counts come from the run itself. Reading them from the component
+    // state here would report the values captured when the button was clicked.
     if (result?.cancelled) {
       notifications.show({
         color: 'orange',
         title: 'Bulk printing cancelled',
-        message: `${succeededCount} succeeded • ${failedCount} failed before cancellation.`
+        message: `${result.succeeded} succeeded • ${result.failed} failed before cancellation.`
       })
       return
     }
-    if (failedCount > 0) {
+    if (result.failed > 0) {
       notifications.show({
         color: 'yellow',
         title: 'Batch completed with failures',
-        message: `${succeededCount} succeeded • ${failedCount} failed. Batch ${batchNumber} (${batchId}) saved.`
+        message: `${result.succeeded} succeeded • ${result.failed} failed. Batch ${result.batchNumber} (${result.batchId}) saved.`
       })
-    } else if (batchId) {
-      notifications.show({
-        color: 'green',
-        title: 'Batch printing complete',
-        message: `${succeededCount} receipts printed. Batch ${batchNumber} (${batchId}) saved.`
-      })
+      return
     }
-  }, [handlePrintAll, succeededCount, failedCount, batchId, batchNumber])
+    notifications.show({
+      color: 'green',
+      title: 'Batch printing complete',
+      message: `${result.succeeded} receipts printed. Batch ${result.batchNumber} (${result.batchId}) saved.`
+    })
+  }, [handlePrintAll])
 
   const handleRetryFailedWithFeedback = useCallback(async () => {
     const result = await handleRetryFailed(window.invoiceApi)
@@ -354,6 +355,7 @@ export default function BulkPrintingPage() {
               failed={failedCount}
               progress={progress}
               status={status}
+              cancelling={cancelling}
               queue={printQueue}
               currentPrintingIndex={currentPrintingIndex}
               onCancel={handleCancel}

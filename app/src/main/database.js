@@ -7,7 +7,10 @@ import { CARD_PAYMENT_TYPES, DEFAULT_CARD_PAYMENT_TYPE } from '../shared/invoice
 const DEFAULT_PAGE_SIZE = 15
 const INVOICE_PRINT_STATUSES = ['not_printed', 'queued', 'printing', 'succeeded', 'failed']
 const INVOICE_PRINT_TRANSITIONS = {
-  not_printed: ['queued', 'printing'],
+  // A receipt that was stored without ever reaching the printer can be marked
+  // failed right away: the bulk printer saves the receipts it could not print
+  // that way, so they stay in the batch and can be retried.
+  not_printed: ['queued', 'printing', 'failed'],
   queued: ['printing', 'failed'],
   printing: ['succeeded', 'failed'],
   succeeded: ['printing'],
@@ -393,6 +396,20 @@ export function openDatabase(databasePath) {
   mkdirSync(dirname(databasePath), { recursive: true })
   const database = new DatabaseSync(databasePath)
   database.exec('PRAGMA foreign_keys = ON')
+
+  // Write-ahead logging. Bulk printing writes a row per receipt, so the
+  // commits are frequent and each one used to cost an fsync. WAL keeps the
+  // writes in a side file and lets them run without that fsync.
+  // journal_mode is stored in the database header, so an existing database
+  // switches over the next time it is opened; the data itself is untouched.
+  database.exec('PRAGMA journal_mode = WAL')
+  // NORMAL keeps the database consistent if the app crashes: a transaction is
+  // either in the WAL or in the main file, never half of each. The trade-off
+  // is that a power cut (not an app crash) can lose the transactions that are
+  // still only in the WAL. They are recovered the next time the app opens the
+  // database, but a copy of the .sqlite file taken at that moment would not
+  // contain them.
+  database.exec('PRAGMA synchronous = NORMAL')
 
   try {
     const current = Number(database.prepare('PRAGMA user_version').get().user_version)
@@ -1027,10 +1044,25 @@ export function createDatabaseStore(databasePath) {
       }))
     },
 
-    createBatch(batchNumber, receiptIds) {
+    // The batch is created before the first receipt is printed (Option B).
+    // `receiptIds` may be empty then: the receipts are linked into the batch
+    // one by one while they print, and `options.totalReceipts` records how
+    // many the batch is planned to hold.
+    createBatch(batchNumber, receiptIds = [], options = {}) {
       const id = requiredText(batchNumber, 'Batch number')
-      if (!Array.isArray(receiptIds) || receiptIds.length === 0) {
+      const ids = Array.isArray(receiptIds) ? receiptIds : []
+      const planned =
+        options.totalReceipts === undefined || options.totalReceipts === null
+          ? ids.length
+          : Math.max(Number(options.totalReceipts) || 0, 0)
+      if (ids.length === 0 && planned === 0) {
         throw new Error('Batch must contain at least one receipt')
+      }
+      // A batch starts as pending or printing; the terminal statuses are
+      // written by updateBatchProgress when the run ends.
+      const status = options.status ?? 'pending'
+      if (!['pending', 'printing'].includes(status)) {
+        throw new Error('A new batch can only be pending or printing')
       }
       const timestamp = now()
       const batchId = randomUUID()
@@ -1040,28 +1072,83 @@ export function createDatabaseStore(databasePath) {
           .prepare(
             `INSERT INTO print_batches
                (id, batch_number, created_at, total_receipts, successful_prints, failed_prints, status)
-             VALUES (?, ?, ?, ?, 0, 0, 'pending')`
+             VALUES (?, ?, ?, ?, 0, 0, ?)`
           )
-          .run(batchId, id, timestamp, receiptIds.length)
+          .run(batchId, id, timestamp, planned, status)
 
-        const insertLink = database.prepare(
-          `INSERT INTO batch_receipts (id, batch_id, receipt_id, sequence_number)
-           VALUES (?, ?, ?, ?)`
-        )
-        receiptIds.forEach((receiptId, index) => {
-          insertLink.run(randomUUID(), batchId, receiptId, index)
-        })
+        if (ids.length > 0) {
+          const insertLink = database.prepare(
+            `INSERT INTO batch_receipts (id, batch_id, receipt_id, sequence_number)
+             VALUES (?, ?, ?, ?)`
+          )
+          ids.forEach((receiptId, index) => {
+            insertLink.run(randomUUID(), batchId, receiptId, index)
+          })
+        }
 
         return {
           id: batchId,
           batchNumber: id,
           createdAt: timestamp,
-          totalReceipts: receiptIds.length,
+          totalReceipts: planned,
           successfulPrints: 0,
           failedPrints: 0,
-          status: 'pending'
+          status
         }
       })
+    },
+
+    // Links one printed receipt into its batch and stores the running counters
+    // in the same transaction, so a crash can never leave the counters behind
+    // the receipts. Linking the same receipt twice is a no-op.
+    linkReceiptToBatch(batchId, receiptId, sequenceNumber, successfulPrints, failedPrints) {
+      const batchIdText = requiredText(batchId, 'Batch id')
+      const receiptIdText = requiredText(receiptId, 'Receipt id')
+      const sequence = Number(sequenceNumber)
+      if (!Number.isInteger(sequence) || sequence < 0) {
+        throw new Error('Sequence number must be a non-negative integer')
+      }
+      const successful = Math.max(Number(successfulPrints) || 0, 0)
+      const failed = Math.max(Number(failedPrints) || 0, 0)
+
+      return transaction(database, () => {
+        database
+          .prepare(
+            `INSERT OR IGNORE INTO batch_receipts (id, batch_id, receipt_id, sequence_number)
+             VALUES (?, ?, ?, ?)`
+          )
+          .run(randomUUID(), batchIdText, receiptIdText, sequence)
+
+        database
+          .prepare(
+            `UPDATE print_batches
+                SET successful_prints = ?, failed_prints = ?
+              WHERE id = ?`
+          )
+          .run(successful, failed, batchIdText)
+
+        return true
+      })
+    },
+
+    // The batches that are still in a given status. Used to find the runs that
+    // an app crash left behind.
+    listBatchesByStatus(status) {
+      const wanted = requiredText(status, 'Batch status')
+      return database
+        .prepare(
+          `SELECT * FROM print_batches WHERE status = ? ORDER BY created_at ASC, id ASC`
+        )
+        .all(wanted)
+        .map((row) => ({
+          id: row.id,
+          batchNumber: row.batch_number,
+          createdAt: row.created_at,
+          totalReceipts: row.total_receipts,
+          successfulPrints: row.successful_prints,
+          failedPrints: row.failed_prints,
+          status: row.status
+        }))
     },
 
     listBatches({ page = 1, pageSize = 15, search = '' } = {}) {
@@ -1098,17 +1185,20 @@ export function createDatabaseStore(databasePath) {
         .prepare('SELECT * FROM print_batches WHERE id = ?')
         .get(id)
       if (!batch) return null
-      const links = database
-        .prepare('SELECT * FROM batch_receipts WHERE batch_id = ? ORDER BY sequence_number ASC')
+      // One JOIN instead of one lookup per receipt: a 600-receipt batch used
+      // to run 601 queries. The invoice row owns the print status - it is
+      // written by every print attempt. batch_receipts.print_status was never
+      // written and stayed at its 'pending' default, so it cannot be used to
+      // find failed receipts.
+      const receipts = database
+        .prepare(
+          `SELECT i.* FROM batch_receipts br
+             JOIN invoices i ON i.id = br.receipt_id
+            WHERE br.batch_id = ?
+            ORDER BY br.sequence_number ASC`
+        )
         .all(id)
-      const receipts = links.map((link) => {
-        const row = database.prepare('SELECT * FROM invoices WHERE id = ?').get(link.receipt_id)
-        if (!row) return null
-        // The invoice row owns the print status: it is written by every print
-        // attempt. batch_receipts.print_status was never written and stayed at
-        // its 'pending' default, so it cannot be used to find failed receipts.
-        return mapInvoice(row)
-      }).filter(Boolean)
+        .map((row) => mapInvoice(row))
       return {
         id: batch.id,
         batchNumber: batch.batch_number,
@@ -1121,15 +1211,34 @@ export function createDatabaseStore(databasePath) {
       }
     },
 
-    updateBatchProgress(batchId, status, successfulPrints, failedPrints) {
+    // `totalReceipts` is optional: it is only written when the caller knows
+    // the final size of the batch (a run that linked fewer receipts than it
+    // planned, e.g. after a cancellation).
+    updateBatchProgress(batchId, status, successfulPrints, failedPrints, totalReceipts) {
       const id = requiredText(batchId, 'Batch id')
-      database
-        .prepare(
-          `UPDATE print_batches
-             SET status = ?, successful_prints = ?, failed_prints = ?
-           WHERE id = ?`
-        )
-        .run(status, successfulPrints, failedPrints, id)
+      if (totalReceipts === undefined || totalReceipts === null) {
+        database
+          .prepare(
+            `UPDATE print_batches
+               SET status = ?, successful_prints = ?, failed_prints = ?
+             WHERE id = ?`
+          )
+          .run(status, successfulPrints, failedPrints, id)
+      } else {
+        database
+          .prepare(
+            `UPDATE print_batches
+               SET status = ?, successful_prints = ?, failed_prints = ?, total_receipts = ?
+             WHERE id = ?`
+          )
+          .run(
+            status,
+            successfulPrints,
+            failedPrints,
+            Math.max(Number(totalReceipts) || 0, 0),
+            id
+          )
+      }
       return true
     },
 

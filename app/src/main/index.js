@@ -8,7 +8,7 @@ import archiver from 'archiver'
 import updater from 'electron-updater'
 import icon from '../../resources/icon.png?asset'
 import { createDatabaseStore, initializeUserData } from './database.js'
-import { reprintBatch, retryFailedBatch } from './batch-printing.js'
+import { reprintBatch, retryFailedBatch, reconcileBatches } from './batch-printing.js'
 import { encodePrinterTest, sendReceipt } from './receipt-printing.js'
 import { createPrinterTransport, listUsbPrinters, sendBytes } from './printer-transport.js'
 import { buildTemplateBuffer, parseSpreadsheet } from './spreadsheet.js'
@@ -363,8 +363,8 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:create', async (_event, payload) => {
-    const { batchNumber, receiptIds } = payload
-    return database.createBatch(batchNumber, receiptIds)
+    const { batchNumber, receiptIds, totalReceipts, status } = payload
+    return database.createBatch(batchNumber, receiptIds ?? [], { totalReceipts, status })
   })
 
   ipcMain.handle('batch:list', async (_event, options) => {
@@ -376,8 +376,21 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:update-progress', async (_event, payload) => {
-    const { batchId, status, successfulPrints, failedPrints } = payload
-    return database.updateBatchProgress(batchId, status, successfulPrints, failedPrints)
+    const { batchId, status, successfulPrints, failedPrints, totalReceipts } = payload
+    return database.updateBatchProgress(batchId, status, successfulPrints, failedPrints, totalReceipts)
+  })
+
+  // Links one printed receipt into its batch and stores the running counters
+  // with it, so the batch always knows how far the run got.
+  ipcMain.handle('batch:link-receipt', async (_event, payload) => {
+    const { batchId, receiptId, sequenceNumber, successfulPrints, failedPrints } = payload
+    return database.linkReceiptToBatch(
+      batchId,
+      receiptId,
+      sequenceNumber,
+      successfulPrints,
+      failedPrints
+    )
   })
 
   ipcMain.handle('receipt:generate-png', async (_event, payload) => {
@@ -453,6 +466,9 @@ app
     paths = initializeUserData(app.getPath('userData'))
     database = createDatabaseStore(paths.database)
     database.failInterruptedPrints()
+    // Close the batches that a crash left open, now that the receipts of the
+    // interrupted run have their final print status.
+    reconcileBatches({ database })
     registerIpcHandlers()
     createWindow()
     registerUpdateHandlers()

@@ -4,8 +4,12 @@ import { isPrintableProfile } from '../../../../shared/paper.js'
 const DEFAULT_BATCH_NUMBER_PREFIX = 'BATCH'
 
 export function makeBatchNumber() {
-  const suffix = Date.now().toString().slice(-6)
-  return `${DEFAULT_BATCH_NUMBER_PREFIX}-${suffix}`
+  const stamp = Date.now().toString().slice(-6)
+  // The random suffix keeps two runs in the same second apart: the batch
+  // number is unique in the database and a collision would abort the run
+  // before the first receipt prints.
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase()
+  return `${DEFAULT_BATCH_NUMBER_PREFIX}-${stamp}-${suffix}`
 }
 
 // Print invoice payload construction, extracted from UI logic.
@@ -95,20 +99,29 @@ async function readConfiguredPrinter(api, fallback) {
 /**
  * Pure batch runner: no React, no UI.
  *
- * Execution order (FK-safe: receipt_id -> invoices.id requires invoices to exist
- * before batch_receipts links can be created):
- *   1. printInvoice each entry (saves invoice + prints), collecting ids + results
- *   2. createBatch once with all ids (batch_receipts links created here)
- *   3. updateBatchProgress once to finalize batch status
+ * Execution order (Option B: the batch comes first):
+ *   1. createBatch once, before the first receipt is attempted, with the
+ *      number of receipts the batch is planned to hold
+ *   2. printInvoice each entry (saves invoice + prints), then link the
+ *      receipt into the batch together with the running counters
+ *   3. updateBatchProgress once to finalize the batch status
+ *
+ * The batch exists on disk from the first moment, so an app crash in the
+ * middle of a run leaves a batch that the startup reconciliation can close
+ * from the receipts that were linked.
  *
  * Returns { succeeded, failed, skipped, receiptIds, results, cancelled, batchId,
- * stopped, stopMessage }.
- * `api` must implement printInvoice(payload), createBatch({batchNumber, receiptIds}),
- * updateBatchProgress({batchId, status, successfulPrints, failedPrints}).
+ * batchNumber, status, stopped, stopMessage }.
+ * `api` must implement printInvoice(payload), saveInvoice(payload),
+ * createBatch({batchNumber, receiptIds, totalReceipts, status}),
+ * linkBatchReceipt({batchId, receiptId, sequenceNumber, successfulPrints,
+ * failedPrints}), updateBatchProgress({batchId, status, successfulPrints,
+ * failedPrints, totalReceipts}).
  * `onCancelled` is a cooperative flag the runner checks between receipts.
  * A printer that is no longer configured, or a fatal print result (the printer
- * could not be reached), stops the run: the remaining receipts are never saved,
- * `skipped` counts them and `stopped` says why.
+ * could not be reached), stops the run: the remaining receipts are stored as
+ * failed so they stay in the batch and can be retried, `skipped` stays 0 and
+ * `stopped` says why.
  */
 export async function runBatchPrint({
   api,
@@ -124,34 +137,88 @@ export async function runBatchPrint({
   let skipped = 0
   let stopped = null // 'printer-not-configured' | 'printer-unreachable'
   let stopMessage = ''
+  let batchId = null
+  let batchNumber = ''
+  let cancelled = false
+
+  // The batch is created before the first receipt is attempted. A run that is
+  // cancelled before it starts creates no batch at all.
+  const ensureBatch = async () => {
+    if (batchId) return
+    batchNumber = makeBatchNumber()
+    const batch = await api.createBatch({
+      batchNumber,
+      receiptIds: [],
+      totalReceipts: entries.length,
+      status: 'printing'
+    })
+    if (!batch || !batch.id) throw new Error('Batch record was not created')
+    batchId = batch.id
+  }
+
+  // Links one receipt into the batch and stores the running counters with it.
+  // A link that fails aborts the run: the batch is left open on purpose and
+  // the startup reconciliation closes it from the receipts that made it in.
+  const linkReceipt = async (receiptId, sequenceNumber) => {
+    if (!batchId) return
+    try {
+      await api.linkBatchReceipt({
+        batchId,
+        receiptId,
+        sequenceNumber,
+        successfulPrints: succeeded,
+        failedPrints: failed
+      })
+    } catch (error) {
+      throw new Error(
+        `The receipt could not be added to batch ${batchNumber}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        { cause: error }
+      )
+    }
+  }
+
+  // Stores a receipt that could not be printed so it stays in the batch and
+  // can be retried later.
+  const saveAsFailed = async (entry, index, invoiceId, reason) => {
+    let saved
+    try {
+      const payload = buildInvoicePayload({ entry, index, invoiceId, printer })
+      saved = await api.saveInvoice({ ...payload, printStatus: 'failed' })
+    } catch (error) {
+      // The receipt could not be stored at all, so it is not part of the batch.
+      failed++
+      const outcome = { index, entry, status: 'failed', invoiceId, error: error instanceof Error ? error.message : String(error) }
+      results.push(outcome)
+      if (onProgress) onProgress(outcome)
+      return
+    }
+    receiptIds.push(saved.invoice.id)
+    failed++
+    const outcome = { index, entry, status: 'failed', invoiceId: saved.invoice.id, error: reason }
+    results.push(outcome)
+    if (onProgress) onProgress(outcome)
+    await linkReceipt(saved.invoice.id, index)
+  }
 
   // 1. Save + print each invoice sequentially (printInvoice saves + prints atomically).
   let printerGone = false
   for (let i = 0; i < entries.length; i++) {
     if (onCancelled()) {
-      return { succeeded, failed, skipped, receiptIds, results, cancelled: true, batchId: null, stopped, stopMessage }
+      cancelled = true
+      break
     }
 
     const entry = entries[i]
     const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
+    await ensureBatch()
+
     // Once the printer is gone, remaining receipts are saved as failed so they
     // stay in the batch and can be retried later — they are not skipped.
     if (printerGone) {
-      try {
-        const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
-        const saved = await api.saveInvoice({ ...payload, printStatus: 'failed' })
-        receiptIds.push(saved.invoice.id)
-        failed++
-        const outcome = { index: i, entry, status: 'failed', invoiceId: saved.invoice.id, error: stopMessage }
-        results.push(outcome)
-        if (onProgress) onProgress(outcome)
-      } catch (error) {
-        failed++
-        const outcome = { index: i, entry, status: 'failed', invoiceId, error: error instanceof Error ? error.message : String(error) }
-        results.push(outcome)
-        if (onProgress) onProgress(outcome)
-      }
+      await saveAsFailed(entry, i, invoiceId, stopMessage)
       continue
     }
 
@@ -173,20 +240,7 @@ export async function runBatchPrint({
 
     if (printerGone) {
       // Save this entry as failed without attempting to print.
-      try {
-        const payload = buildInvoicePayload({ entry, index: i, invoiceId, printer })
-        const saved = await api.saveInvoice({ ...payload, printStatus: 'failed' })
-        receiptIds.push(saved.invoice.id)
-        failed++
-        const outcome = { index: i, entry, status: 'failed', invoiceId: saved.invoice.id, error: stopMessage }
-        results.push(outcome)
-        if (onProgress) onProgress(outcome)
-      } catch (error) {
-        failed++
-        const outcome = { index: i, entry, status: 'failed', invoiceId, error: error instanceof Error ? error.message : String(error) }
-        results.push(outcome)
-        if (onProgress) onProgress(outcome)
-      }
+      await saveAsFailed(entry, i, invoiceId, stopMessage)
       continue
     }
 
@@ -207,10 +261,15 @@ export async function runBatchPrint({
     }
 
     if (!isPrintResult(result)) {
+      // The receipt was stored but the answer was not readable: it still
+      // belongs to the batch, so it is linked and counted as failed.
       failed++
-      const outcome = { index: i, entry, status: 'failed', invoiceId, error: 'Invalid print response' }
+      const receiptId = result?.invoice?.id ?? invoiceId
+      receiptIds.push(receiptId)
+      const outcome = { index: i, entry, status: 'failed', invoiceId: receiptId, error: 'Invalid print response' }
       results.push(outcome)
       if (onProgress) onProgress(outcome)
+      await linkReceipt(receiptId, i)
       continue
     }
 
@@ -223,6 +282,7 @@ export async function runBatchPrint({
       results.push({ index: i, entry, status: 'failed', invoiceId: result.invoice.id, error: result.print.message })
     }
     if (onProgress) onProgress(results[results.length - 1])
+    await linkReceipt(result.invoice.id, i)
     if (result.print.fatal) {
       // The printer is gone: save remaining receipts as failed instead of
       // skipping them, so they stay in the batch and can be retried later.
@@ -232,25 +292,29 @@ export async function runBatchPrint({
     }
   }
 
-  if (receiptIds.length === 0) {
-    return { succeeded: 0, failed, skipped, receiptIds, results, cancelled: false, batchId: null, stopped, stopMessage }
+  if (!batchId) {
+    return { succeeded, failed, skipped, receiptIds, results, cancelled, batchId: null, batchNumber: '', stopped, stopMessage, status: 'idle' }
   }
 
-  // 2. Create batch record once, after all invoices exist.
-  const batchNumber = makeBatchNumber()
-  const batch = await api.createBatch({ batchNumber, receiptIds })
-  if (!batch || !batch.id) throw new Error('Batch record was not created')
-
-  // 3. Finalize batch status once.
-  const status = failed === 0 ? 'completed' : succeeded === 0 ? 'failed' : 'partially_failed'
+  // 3. Finalize batch status once. A cancelled run leaves the batch
+  // incomplete, so it stays partially_failed: that keeps it retryable and
+  // downloadable in the print history.
+  const status = cancelled
+    ? 'partially_failed'
+    : failed === 0
+      ? 'completed'
+      : succeeded === 0
+        ? 'failed'
+        : 'partially_failed'
   await api.updateBatchProgress({
-    batchId: batch.id,
+    batchId,
     status,
     successfulPrints: succeeded,
-    failedPrints: failed
+    failedPrints: failed,
+    totalReceipts: receiptIds.length
   })
 
-  return { succeeded, failed, skipped, receiptIds, results, cancelled: false, batchId: batch.id, batchNumber, stopped, stopMessage }
+  return { succeeded, failed, skipped, receiptIds, results, cancelled, batchId, batchNumber, stopped, stopMessage, status }
 }
 
 /**

@@ -83,3 +83,51 @@ export async function retryFailedBatch({ database, batchId, printer, send }) {
   database.updateBatchProgress(batchId, status, successfulPrints, failedPrints)
   return { success, failed }
 }
+
+/**
+ * Finalize the batches that an app crash left in the 'printing' status.
+ *
+ * A batch is created before the first receipt prints and the receipts are
+ * linked into it while they print, so the linked receipts are everything the
+ * interrupted run actually stored. The batch is closed with those counts:
+ *   - nothing linked or nothing printed -> failed
+ *   - every planned receipt printed       -> completed
+ *   - anything else                        -> partially_failed (still retryable)
+ *
+ * Must run after failInterruptedPrints(), so a receipt that was mid-print when
+ * the app died is counted as failed.
+ */
+export function reconcileBatches({ database }) {
+  const reconciled = []
+  for (const batch of database.listBatchesByStatus('printing')) {
+    const full = database.getBatch(batch.id)
+    if (!full) continue
+
+    const receipts = full.receipts
+    const linked = receipts.length
+    const { successfulPrints, failedPrints } = countReceipts(receipts)
+
+    let status
+    if (linked === 0 || successfulPrints === 0) {
+      status = 'failed'
+    } else if (failedPrints === 0 && linked === batch.totalReceipts) {
+      status = 'completed'
+    } else {
+      // Interrupted or partly failed: the batch is incomplete, so it stays
+      // retryable and downloadable.
+      status = 'partially_failed'
+    }
+
+    database.updateBatchProgress(batch.id, status, successfulPrints, failedPrints, linked)
+    reconciled.push({
+      id: batch.id,
+      batchNumber: batch.batchNumber,
+      status,
+      plannedReceipts: batch.totalReceipts,
+      totalReceipts: linked,
+      successfulPrints,
+      failedPrints
+    })
+  }
+  return reconciled
+}

@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('invoiceApi', {
   listBatches: (options) => ipcRenderer.invoke('batch:list', options),
   getBatch: (batchId) => ipcRenderer.invoke('batch:get', batchId),
   updateBatchProgress: (payload) => ipcRenderer.invoke('batch:update-progress', payload),
+  linkBatchReceipt: (payload) => ipcRenderer.invoke('batch:link-receipt', payload),
   generatePng: (payload) => ipcRenderer.invoke('receipt:generate-png', payload),
   downloadPng: (payload) => ipcRenderer.invoke('batch:download-png', payload),
   downloadZip: (payload) => ipcRenderer.invoke('batch:download-zip', payload),

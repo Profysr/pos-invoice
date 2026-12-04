@@ -29,6 +29,8 @@ export function useBulkPrinting(api) {
 
   // --- Printing lifecycle state ---
   const [status, setStatus] = useState('idle') // idle | printing | completed | failed | partially_failed
+  // True between asking the runner to stop and the run actually finishing.
+  const [cancelling, setCancelling] = useState(false)
   const [currentReceipt, setCurrentReceipt] = useState(0)
   const [totalReceipts, setTotalReceipts] = useState(0)
   const [succeededCount, setSucceededCount] = useState(0)
@@ -221,20 +223,29 @@ export function useBulkPrinting(api) {
   }, [])
 
   const handleCancel = useCallback(() => {
-    cancelledRef.current = true
+    // While a batch is printing this only asks the runner to stop. The page
+    // keeps the progress and the final counts until the run resolves, so the
+    // user can still see how many receipts actually printed.
+    if (status === 'printing') {
+      cancelledRef.current = true
+      setCancelling(true)
+      return
+    }
+    // Nothing is running: clear the page so another file can be loaded.
     setCsvFile(null)
     setFileName('')
     setParsed({ headers: [], rows: [] })
     setValidation(null)
     setSelectedRowNumbers(new Set())
     setStatus('idle')
+    setCancelling(false)
     setCurrentReceipt(0)
     setTotalReceipts(0)
     setSucceededCount(0)
     setFailedCount(0)
     setBatchId(null)
     setBatchNumber('')
-  }, [])
+  }, [status])
 
   const handlePrintAll = useCallback(
     async (api) => {
@@ -299,6 +310,7 @@ export function useBulkPrinting(api) {
           onProgress
         })
         cancelled = result.cancelled
+        setCancelling(false)
         // runBatchPrint reports the row index; the preview row number is what
         // the user recognizes, so carry it into every outcome.
         setPrintResults(
@@ -307,19 +319,18 @@ export function useBulkPrinting(api) {
             rowNumber: selectedValidRows[outcome.index]?.rowNumber
           }))
         )
-        if (!cancelled) {
-          setBatchId(result.batchId)
-          setBatchNumber(result.batchNumber || '')
-          setCurrentReceipt(result.receiptIds.length)
+        // The counts come from the run, not from the state captured when the
+        // button was clicked: the page reads them from this result.
+        setBatchId(result.batchId ?? null)
+        setBatchNumber(result.batchNumber || '')
+        setSucceededCount(result.succeeded ?? 0)
+        setFailedCount(result.failed ?? 0)
+        setCurrentReceipt(result.results?.length ?? 0)
 
-          const statusResult =
-            result.failed === 0
-              ? 'completed'
-              : result.succeeded === 0
-                ? 'failed'
-                : 'partially_failed'
-          setStatus(statusResult)
-        }
+        // The runner owns the final status: it knows whether the run was
+        // cancelled and how many receipts really made it into the batch.
+        setStatus(result.status ?? 'idle')
+
         if (result.stopped) {
           // The printer went away mid-batch: the remaining receipts are saved
           // as failed so they stay in the batch and can be retried later.
@@ -334,11 +345,22 @@ export function useBulkPrinting(api) {
             reason:
               result.stopped === 'printer-not-configured'
                 ? 'printer-not-configured'
-                : 'printer-disconnected'
+                : 'printer-disconnected',
+            succeeded: result.succeeded ?? 0,
+            failed: result.failed ?? 0,
+            batchId: result.batchId ?? null,
+            batchNumber: result.batchNumber || ''
           }
         }
-        return { cancelled }
+        return {
+          cancelled,
+          succeeded: result.succeeded ?? 0,
+          failed: result.failed ?? 0,
+          batchId: result.batchId ?? null,
+          batchNumber: result.batchNumber || ''
+        }
       } catch (error) {
+        setCancelling(false)
         setStatus('idle')
         return { error: error instanceof Error ? error.message : String(error) }
       }
@@ -412,7 +434,7 @@ export function useBulkPrinting(api) {
         setTotalReceipts(printResults.length)
         setCurrentReceipt(printResults.length)
         setStatus(failed === 0 ? 'completed' : succeeded === 0 ? 'failed' : 'partially_failed')
-        return { recovered, failed }
+        return { recovered, failed, succeeded }
       } catch (error) {
         setStatus(previousStatus)
         return { error: error instanceof Error ? error.message : String(error) }
@@ -437,6 +459,7 @@ export function useBulkPrinting(api) {
     processing,
     // Printing side
     status,
+    cancelling,
     currentReceipt,
     totalReceipts,
     succeededCount,

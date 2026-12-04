@@ -29,6 +29,7 @@ export function PrintProgress({
   failed,
   progress,
   status,
+  cancelling,
   queue,
   currentPrintingIndex,
   onCancel,
@@ -41,7 +42,7 @@ export function PrintProgress({
       <Stack gap="sm">
         <Group justify="space-between" wrap="nowrap">
           <Text fw={600} size="sm">
-            {running ? 'Printing receipts' : 'Print results'}
+            {running ? (cancelling ? 'Cancelling…' : 'Printing receipts') : 'Print results'}
           </Text>
           <Text size="sm">
             {succeeded} printed • {failed} failed
@@ -105,22 +106,32 @@ export function PrintProgress({
             size="xs"
             color="red"
             onClick={onCancel}
+            disabled={cancelling}
             leftSection={<IconX size={14} stroke={1.5} />}
             style={{ flexShrink: 0 }}
           >
-            Cancel
+            {cancelling ? 'Cancelling…' : 'Cancel'}
           </Button>
         )}
 
-        {!running && failed > 0 && onRetry && (
-          <Button
-            size="xs"
-            color="red"
-            onClick={onRetry}
-            leftSection={<IconRefresh size={14} stroke={1.5} />}
-          >
-            Retry {failed} failed
-          </Button>
+        {!running && (
+          <Group gap="xs">
+            {failed > 0 && onRetry && (
+              <Button
+                size="xs"
+                color="red"
+                onClick={onRetry}
+                leftSection={<IconRefresh size={14} stroke={1.5} />}
+              >
+                Retry {failed} failed
+              </Button>
+            )}
+            {onCancel && (
+              <Button size="xs" variant="subtle" color="gray" onClick={onCancel}>
+                Clear
+              </Button>
+            )}
+          </Group>
         )}
       </Stack>
     </Paper>
