@@ -279,56 +279,62 @@
       "type": "line"
     },
     {
-      "type": "row",
-      "cells": [
+      "type": "if",
+      "when": "includePayment",
+      "blocks": [
         {
-          "value": "{{payment.paymentMethod}} Card Remit",
-          "width": 0.7
+          "type": "row",
+          "cells": [
+            {
+              "value": "{{payment.paymentMethod}} Card Remit",
+              "width": 0.7
+            },
+            {
+              "value": "{{grandTotal}}",
+              "width": 0.3,
+              "align": "RIGHT"
+            }
+          ]
         },
         {
-          "value": "{{grandTotal}}",
-          "width": 0.3,
-          "align": "RIGHT"
+          "type": "text",
+          "value": "    Card Name: {{payment.cardName}}",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "    Account #: {{payment.accountMasked}}",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "    Approval #: {{payment.approval}}",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "    Transaction #: {{payment.transaction}}",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "    AID: {{payment.aid}}    Contactless",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "    AL: {{payment.applicationLabel}}",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "    {{payment.cardType}}",
+          "align": "left"
+        },
+        {
+          "type": "line"
         }
       ]
-    },
-    {
-      "type": "text",
-      "value": "    Card Name: {{payment.cardName}}",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "    Account #: {{payment.accountMasked}}",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "    Approval #: {{payment.approval}}",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "    Transaction #: {{payment.transaction}}",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "    AID: {{payment.aid}}    Contactless",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "    AL: {{payment.applicationLabel}}",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "    {{payment.cardType}}",
-      "align": "left"
-    },
-    {
-      "type": "line"
     },
     {
       "type": "newline",
@@ -516,22 +522,28 @@
       "count": 1
     },
     {
-      "type": "line"
-    },
-    {
-      "type": "text",
-      "value": "UFN: {{receipt.ufn}}",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "Receipt #: {{receipt.number}}",
-      "align": "left"
-    },
-    {
-      "type": "text",
-      "value": "Clerk: {{receipt.clerk}}",
-      "align": "left"
+      "type": "if",
+      "when": "includeReceipt",
+      "blocks": [
+        {
+          "type": "line"
+        },
+        {
+          "type": "text",
+          "value": "UFN: {{receipt.ufn}}",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "Receipt #: {{receipt.number}}",
+          "align": "left"
+        },
+        {
+          "type": "text",
+          "value": "Clerk: {{receipt.clerk}}",
+          "align": "left"
+        }
+      ]
     },
     {
       "type": "feed",
