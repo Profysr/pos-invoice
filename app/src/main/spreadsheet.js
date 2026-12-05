@@ -1,10 +1,8 @@
-// Spreadsheet support for bulk printing: builds the .xlsx template and reads
-// .xlsx imports. Runs in the main process (ExcelJS is a Node library) and is
-// exposed to the renderer over IPC.
+// Spreadsheet support for bulk printing: builds the .xlsx template and reads .xlsx imports. Runs in the main process (ExcelJS is a Node library) and is exposed to the renderer over IPC.
 import ExcelJS from 'exceljs'
 import { BULK_TEMPLATE_COLUMNS } from '../shared/bulk-template.js'
 
-const VALIDATION_ROWS = 200
+const VALIDATION_ROWS = 500
 const ACCENT = 'FF2563EB'
 const HEADER_FILL = 'FFEFF6FF'
 
@@ -63,9 +61,7 @@ function buildReceiptsSheet(workbook) {
   })
 
   // Dropdowns and numeric guards for every row the user is likely to type in.
-  // The range is written straight into the validation model: ExcelJS's own
-  // optimiser sorts addresses as strings, so per-cell validations produce
-  // overlapping sqrefs (D2:D200 + D10:D200) that Excel may report as corrupt.
+  // The range is written straight into the validation model: ExcelJS's own optimiser sorts addresses as strings, so per-cell validations produce overlapping sqrefs (D2:D200 + D10:D200) that Excel may report as corrupt.
   BULK_TEMPLATE_COLUMNS.forEach((column, index) => {
     if (!column.validation) return
     const letter = columnLetter(index + 1)

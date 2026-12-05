@@ -52,8 +52,7 @@ function defaultPrinter() {
   return defaultPrinterProfile()
 }
 
-// The stored printer profile, whatever its connection type. Used where the
-// profile only supplies the paper layout (PNG/zip export).
+// The stored printer profile, whatever its connection type. Used where the profile only supplies the paper layout (PNG/zip export).
 function configuredPrinter() {
   const printer = database.getPrinter('default')
   if (!printer) throw new Error('No printer configured')
@@ -61,29 +60,24 @@ function configuredPrinter() {
 }
 
 // The printer to send bytes to, or null when there is none we can drive.
-// A legacy 'system' profile counts as unconfigured: system printing was
-// removed, so such a profile has to be set up again as LAN or USB.
+// A legacy 'system' profile counts as unconfigured: system printing was removed, so such a profile has to be set up again as LAN or USB.
 function resolvePrinter(payloadPrinter) {
   const printer = payloadPrinter ?? database.getPrinter('default')
   return isPrintableProfile(printer) ? printer : null
 }
 
-// The receipt template the user selected in Settings. A setting that points
-// at a template which is no longer in the registry falls back to the default,
-// so the app stays usable; stored receipts keep their own template.
+// The receipt template the user selected in Settings. A setting that points at a template which is no longer in the registry falls back to the default, so the app stays usable; stored receipts keep their own template.
 function receiptTemplateId() {
   const id = database.getSetting(RECEIPT_TEMPLATE_SETTING_KEY)
   return isReceiptTemplateId(id) ? id : DEFAULT_RECEIPT_TEMPLATE_ID
 }
 
-// Print one receipt with the template stored on the receipt. A receipt
-// without one (never stored) falls back to the current setting.
+// Print one receipt with the template stored on the receipt. A receipt without one (never stored) falls back to the current setting.
 function sendWithTemplate(receipt, printer) {
   return batchSend()(receipt, printer, receipt?.templateId || receiptTemplateId())
 }
 
-// The printer to print with, or a clear failure when the app has none. Used by
-// every path that needs a real printer before it touches a single receipt.
+// The printer to print with, or a clear failure when the app has none. Used by every path that needs a real printer before it touches a single receipt.
 function requirePrinter() {
   const printer = resolvePrinter()
   if (!printer) throw new Error('No printer configured')
@@ -156,10 +150,7 @@ async function savePngToFile(pngBuffer, defaultName) {
   return { ok: true, path: result.filePath }
 }
 
-// electron-updater lives entirely in main: the renderer only invokes actions
-// and listens for status pushes. autoDownload and autoInstallOnAppQuit are
-// both off, so the user decides when a build is pulled and installed — never
-// the app on its own.
+// electron-updater lives entirely in main: the renderer only invokes actions and listens for status pushes. autoDownload and autoInstallOnAppQuit are both off, so the user decides when a build is pulled and installed — never the app on its own.
 function registerUpdateHandlers() {
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = false
@@ -179,8 +170,7 @@ function registerUpdateHandlers() {
   autoUpdater.on('update-downloaded', (info) =>
     send({ status: 'downloaded', version: info.version })
   )
-  // Failures are emitted before the invoke promise rejects, so the UI hears
-  // about them either way.
+  // Failures are emitted before the invoke promise rejects, so the UI hears about them either way.
   autoUpdater.on('error', (error) => send({ status: 'error', error: error.message }))
 
   ipcMain.handle('updates:check', async () => {
@@ -215,16 +205,14 @@ function registerIpcHandlers() {
     return database.getCompany() || defaultCompany()
   }
 
-  // Shape check at the IPC boundary: a malformed invoke fails with a clear
-  // message instead of a TypeError from inside the DB layer.
+  // Shape check at the IPC boundary: a malformed invoke fails with a clear message instead of a TypeError from inside the DB layer.
   function assertInvoicePayload(payload) {
     if (!payload?.invoice || !Array.isArray(payload?.items)) {
       throw new Error('Malformed invoice payload: expected { invoice, items }')
     }
   }
 
-  // Bulk imports have no reference-number column: the app generates one
-  // (INV-2026-0001) for every row that does not carry its own.
+  // Bulk imports have no reference-number column: the app generates one (INV-2026-0001) for every row that does not carry its own.
   function withInvoiceNumber(invoice) {
     if (!invoice) return invoice
     if (String(invoice.invoiceNumber ?? '').trim()) return invoice
@@ -258,8 +246,7 @@ function registerIpcHandlers() {
     return id
   })
 
-  // Null means the app has no printer profile yet; the caller decides whether
-  // that is fatal (printing) or just means "use the defaults" (settings).
+  // Null means the app has no printer profile yet; the caller decides whether that is fatal (printing) or just means "use the defaults" (settings).
   ipcMain.handle('printer:get', () => database.getPrinter('default'))
 
   ipcMain.handle('usb:list', async () => {
@@ -354,8 +341,7 @@ function registerIpcHandlers() {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       // The printer could not be reached (offline, unplugged, wrong address).
-      // Fatal for a batch: it stops instead of saving receipt after receipt
-      // that can never be printed.
+      // Fatal for a batch: it stops instead of saving receipt after receipt that can never be printed.
       const message = `Printer could not be reached: ${reason}. Check the printer in Settings.`
       database.recordPrintResult({
         id: randomUUID(),
@@ -379,10 +365,7 @@ function registerIpcHandlers() {
     }
   })
 
-  // Save an invoice without printing. Used by bulk printing so receipts can be
-  // stored first, edited if needed, and printed later (including crash recovery).
-  // `printStatus` optionally sets the invoice's print status (e.g. 'failed' for
-  // receipts saved after the printer went away).
+  // Save an invoice without printing. Used by bulk printing so receipts can be stored first, edited if needed, and printed later (including crash recovery). `printStatus` optionally sets the invoice's print status (e.g. 'failed' for receipts saved after the printer went away).
   ipcMain.handle('invoice:save', async (_event, payload) => {
     assertInvoicePayload(payload)
     const saved = database.saveInvoice(
@@ -421,8 +404,7 @@ function registerIpcHandlers() {
     )
   })
 
-  // Links one printed receipt into its batch and stores the running counters
-  // with it, so the batch always knows how far the run got.
+  // Links one printed receipt into its batch and stores the running counters with it, so the batch always knows how far the run got.
   ipcMain.handle('batch:link-receipt', async (_event, payload) => {
     const { batchId, receiptId, sequenceNumber, successfulPrints, failedPrints } = payload
     return database.linkReceiptToBatch(
@@ -441,8 +423,7 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('batch:download-png', async (_event, payload) => {
-    // The receipt is laid out for the configured printer, so nothing is
-    // rendered before we know there is one.
+    // The receipt is laid out for the configured printer, so nothing is rendered before we know there is one.
     const printer = configuredPrinter()
     const { receipt, filename } = payload
     const pngBuffer = renderReceiptPng(receipt, printer)
@@ -457,8 +438,7 @@ function registerIpcHandlers() {
       throw new Error('Malformed batch payload: expected { batchNumber, receipts }')
     }
 
-    // Rendered up front so a cancelled dialog never leaves a half-written
-    // archive behind. Every receipt carries its own template.
+    // Rendered up front so a cancelled dialog never leaves a half-written archive behind. Every receipt carries its own template.
     const images = receipts.map((receipt) => ({
       name: receipt.filename,
       png: renderReceiptPng(receipt.receipt, printer)
