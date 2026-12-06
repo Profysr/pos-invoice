@@ -5,7 +5,7 @@ import UpdatesControl from './UpdatesControl'
 
 const navItems = [
   { id: 'new-invoice', label: 'New Invoice', icon: IconFileInvoice },
-  { id: 'bulk-printing', label: 'Bulk Printing', icon: IconPrinter },
+  { id: 'bulk-printing', label: 'Bulk Printing', icon: IconPrinter, color: 'teal' },
   { id: 'history', label: 'History', icon: IconHistory },
   { id: 'settings', label: 'Settings', icon: IconSettings }
 ]
@@ -31,7 +31,7 @@ function AppSidebar({
 
       <ScrollArea style={{ flex: '1 1 auto', minHeight: 0 }} offsetScrollbars="y">
         <nav className="app-sidebar-nav" aria-label="Main navigation">
-          {navItems.map(({ id, label, icon: Icon }) => {
+          {navItems.map(({ id, label, icon: Icon, color }) => {
             const isActive = activeView === id
             const isHighlighted = isActive || hovered === id
             return (
@@ -49,12 +49,25 @@ function AppSidebar({
                 }}
                 onMouseEnter={() => setHovered(id)}
                 onMouseLeave={() => setHovered(null)}
-                style={(theme) => ({
-                  borderRadius: theme.radius.sm,
-                  color: isHighlighted ? theme.colors.accent[6] : theme.colors.dark[7],
-                  background: isActive ? theme.colors.accent[0] : undefined,
-                  fontWeight: isActive ? 600 : 400
-                })}
+                style={(theme) => {
+                  // Items with their own color get a dark fill so they stand apart.
+                  const c = color ? theme.colors[color] : theme.colors.accent
+                  const dark = Boolean(color)
+                  return {
+                    borderRadius: theme.radius.sm,
+                    color: isActive && dark
+                      ? theme.white
+                      : isHighlighted
+                        ? c[dark ? 8 : 6]
+                        : theme.colors.dark[7],
+                    background: isActive
+                      ? c[dark ? 8 : 0]
+                      : dark && isHighlighted
+                        ? c[0]
+                        : undefined,
+                    fontWeight: isActive ? 600 : 400
+                  }
+                }}
               />
             )
           })}

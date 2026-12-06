@@ -79,10 +79,11 @@ function UpdatesControl({ collapsed = false }) {
       <Button
         fullWidth
         size="xs"
-        variant="light"
+        variant="filled"
+        color="#5f3dc4"
         px={collapsed ? 0 : undefined}
         classNames={{ section: 'app-update-section' }}
-        leftSection={status === 'checking' ? <Loader size={14} /> : <IconRefresh size={14} />}
+        leftSection={status === 'checking' ? <Loader size={14} color="white" /> : <IconRefresh size={14} />}
         disabled={disabled}
         onClick={handleClick}
         title={title}
