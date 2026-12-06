@@ -255,7 +255,14 @@ function registerIpcHandlers() {
   })
 
   // Bulk printing: spreadsheet template + .xlsx import.
-  ipcMain.handle('spreadsheet:template', () => buildTemplateBuffer())
+  // The sheet follows the template selected in Settings: it carries the columns that template prints.
+  ipcMain.handle('spreadsheet:template', async () => {
+    const templateId = receiptTemplateId()
+    return {
+      buffer: await buildTemplateBuffer(templateId),
+      fileName: `${templateId}.xlsx`
+    }
+  })
   ipcMain.handle('spreadsheet:parse', (_event, payload) => parseSpreadsheet(payload?.buffer))
 
   ipcMain.handle('printer:save', (_event, values) =>

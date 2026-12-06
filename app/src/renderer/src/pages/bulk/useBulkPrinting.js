@@ -70,12 +70,12 @@ export function useBulkPrinting(api) {
         )
         return
       }
-      const buffer = await api.getSpreadsheetTemplate()
+      const { buffer, fileName } = await api.getSpreadsheetTemplate()
       downloadBlob(
         new Blob([buffer], {
           type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         }),
-        'batch-print-template.xlsx'
+        fileName
       )
     },
     [api, downloadBlob]

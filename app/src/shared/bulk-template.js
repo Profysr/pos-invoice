@@ -4,6 +4,9 @@
 // the importer's column checks, and the bulk preview table. The app and the
 // spreadsheet can therefore never drift apart.
 //
+// The .xlsx template follows the receipt template selected in Settings: a
+// column marked with `templates` only appears on the sheets of those templates.
+//
 // Column names match the invoice form field names, so a row maps 1:1 onto the
 // database columns (destination_city / destination_state / destination_zip ...).
 // The reference number is NOT a column: the app generates it when a row has
@@ -11,6 +14,7 @@
 import { SHIPPING_SERVICES } from './shipping-services.js'
 import { US_STATE_CODES } from './us-states.js'
 import { CARD_PAYMENT_TYPES } from './invoice.js'
+import { DEFAULT_RECEIPT_TEMPLATE_ID, isReceiptTemplateId } from './receipt-templates.js'
 
 const stateList = `"${US_STATE_CODES.join(',')}"`
 const serviceList = `"${SHIPPING_SERVICES.join(',')}"`
@@ -168,7 +172,8 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 18,
     numFmt: 'yyyy-mm-dd',
     required: false,
-    note: 'Expected delivery date (optional, yyyy-mm-dd). Mutually exclusive with acceptanceDate: only printed when the receipt template is Label Purchase.',
+    templates: ['label-purchase-receipt'],
+    note: 'Expected delivery date (optional, yyyy-mm-dd). Only printed by the Label Purchase receipt.',
     example: () => {
       const date = new Date()
       date.setDate(date.getDate() + 5)
@@ -183,20 +188,22 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 18,
     numFmt: 'yyyy-mm-dd',
     required: false,
-    note: 'Acceptance date (optional, yyyy-mm-dd). Mutually exclusive with expectedDeliveryDate: only printed when the receipt template is Label Scan.',
+    templates: ['label-scan-receipt'],
+    note: 'Acceptance date (optional, yyyy-mm-dd). Only printed by the Label Scan receipt.',
     example: () => {
       const date = new Date()
       date.setDate(date.getDate() + 5)
       return date
     }
   },
-  // Payment and receipt details printed by the receipt template. Appended
-  // (never inserted) so spreadsheets saved with older column orders keep
-  // working: every existing column keeps its position.
+  // Payment and receipt details, printed by the Label Purchase receipt only.
+  // Appended (never inserted) so spreadsheets saved with older column orders
+  // keep working: every existing column keeps its position.
   {
     header: 'cardName',
     width: 18,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Card holder name (optional).',
     example: () => 'MasterCard'
   },
@@ -205,6 +212,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 20,
     text: true,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Account Number (optional).',
     example: () => 'XXXXXXXXXXXX2786'
   },
@@ -213,6 +221,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 12,
     text: true,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Card approval code (optional).',
     example: () => '89905P'
   },
@@ -221,6 +230,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 12,
     text: true,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Card transaction number (optional).',
     example: () => '614'
   },
@@ -229,6 +239,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 20,
     text: true,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Card AID (optional).',
     example: () => 'A0000000041010'
   },
@@ -236,6 +247,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     header: 'applicationLabel',
     width: 18,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Card application label (optional).',
     example: () => 'MASTERCARD'
   },
@@ -243,6 +255,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     header: 'cardType',
     width: 18,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Card type (optional).',
     example: () => 'MASTERCARD'
   },
@@ -251,6 +264,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 14,
     text: true,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Receipt UFN (optional).',
     example: () => '055445-0660'
   },
@@ -259,6 +273,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 26,
     text: true,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Receipt number (optional).',
     example: () => '840-59560144-1-8467728-2'
   },
@@ -267,6 +282,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 10,
     text: true,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Clerk number (optional).',
     example: () => '09'
   },
@@ -275,6 +291,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     header: 'paymentMethod',
     width: 16,
     required: false,
+    templates: ['label-purchase-receipt'],
     note: 'Card payment type (optional) — Credit or Debit. Leave empty for Credit.',
     example: () => 'Credit',
     validation: {
@@ -291,3 +308,25 @@ export const BULK_TEMPLATE_COLUMNS = [
 export const BULK_TEMPLATE_HEADERS = BULK_TEMPLATE_COLUMNS.map((column) => column.header)
 
 export const REQUIRED_FIELDS = BULK_TEMPLATE_COLUMNS.filter((c) => c.required).map((c) => c.header)
+
+/**
+ * The receipt template a sheet belongs to. An empty or unknown id falls back to
+ * the default template, the same way a receipt pointing at a removed template
+ * falls back instead of failing.
+ */
+export function bulkTemplateId(templateId) {
+  return isReceiptTemplateId(templateId) ? templateId : DEFAULT_RECEIPT_TEMPLATE_ID
+}
+
+/**
+ * The columns of the sheet for one receipt template.
+ *
+ * A sheet carries only what its template prints: the Label Scan receipt prints
+ * the acceptance date and no payment or receipt details, the Label Purchase
+ * receipt prints the expected delivery date, the payment details and the
+ * receipt details.
+ */
+export function bulkColumnsForTemplate(templateId) {
+  const id = bulkTemplateId(templateId)
+  return BULK_TEMPLATE_COLUMNS.filter((column) => !column.templates || column.templates.includes(id))
+}
