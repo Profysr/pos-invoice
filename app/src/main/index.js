@@ -485,28 +485,41 @@ function registerIpcHandlers() {
   })
 }
 
-app
-  .whenReady()
-  .then(() => {
-    app.setAppUserModelId('com.invoicegenerator.desktop')
-    paths = initializeUserData(app.getPath('userData'))
-    database = createDatabaseStore(paths.database)
-    database.failInterruptedPrints()
-    // Close the batches that a crash left open, now that the receipts of the
-    // interrupted run have their final print status.
-    reconcileBatches({ database })
-    registerIpcHandlers()
-    createWindow()
-    registerUpdateHandlers()
+const gotTheLock = app.requestSingleInstanceLock()
+if (!gotTheLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.show()
+      mainWindow.focus()
+    }
+  })
 
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  app
+    .whenReady()
+    .then(() => {
+      app.setAppUserModelId('com.invoicegenerator.desktop')
+      paths = initializeUserData(app.getPath('userData'))
+      database = createDatabaseStore(paths.database)
+      database.failInterruptedPrints()
+      // Close the batches that a crash left open, now that the receipts of the
+      // interrupted run have their final print status.
+      reconcileBatches({ database })
+      registerIpcHandlers()
+      createWindow()
+      registerUpdateHandlers()
+
+      app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      })
     })
-  })
-  .catch((error) => {
-    console.error('APP_START_FAILED', error)
-    app.quit()
-  })
+    .catch((error) => {
+      console.error('APP_START_FAILED', error)
+      app.quit()
+    })
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
