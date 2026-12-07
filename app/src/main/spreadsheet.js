@@ -1,6 +1,10 @@
 // Spreadsheet support for bulk printing: builds the .xlsx template and reads .xlsx imports. Runs in the main process (ExcelJS is a Node library) and is exposed to the renderer over IPC.
 import ExcelJS from 'exceljs'
-import { bulkColumnsForTemplate, bulkTemplateId } from '../shared/bulk-template.js'
+import {
+  bulkColumnsForTemplate,
+  bulkTemplateId,
+  columnKeyFor
+} from '../shared/bulk-template.js'
 import { getReceiptTemplate } from '../shared/receipt-templates.js'
 
 const VALIDATION_ROWS = 500
@@ -156,10 +160,10 @@ function pad(part) {
 
 // ExcelJS does not apply the cell's number format to `cell.text` for date
 // cells, so date/time cells are formatted here from their Date value.
-function cellValue(cell, header) {
+function cellValue(cell, key) {
   const value = cell.value
   if (value instanceof Date) {
-    if (header === 'time') return `${pad(value.getHours())}:${pad(value.getMinutes())}`
+    if (key === 'time') return `${pad(value.getHours())}:${pad(value.getMinutes())}`
     return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
   }
   if (value && typeof value === 'object' && value.result !== undefined) {
@@ -181,21 +185,25 @@ export async function parseSpreadsheet(buffer) {
   if (!sheet) return { headers: [], rows: [] }
 
   const headerRow = sheet.getRow(1)
-  const headers = []
+  const rawHeaders = []
   headerRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-    headers[colNumber - 1] = String(cell.text ?? '').trim()
+    rawHeaders[colNumber - 1] = String(cell.text ?? '').trim()
   })
-  while (headers.length && !headers[headers.length - 1]) headers.pop()
-  if (!headers.length) return { headers: [], rows: [] }
+  while (rawHeaders.length && !rawHeaders[rawHeaders.length - 1]) rawHeaders.pop()
+  if (!rawHeaders.length) return { headers: [], rows: [] }
+
+  // Normalize visible headers to internal field keys so every consumer
+  // (validation, forms, database mapping) works with one name.
+  const headers = rawHeaders.map((header) => columnKeyFor(header))
 
   const rows = []
   for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber++) {
     const row = sheet.getRow(rowNumber)
-    const values = headers.map((header, index) => cellValue(row.getCell(index + 1), header))
+    const values = headers.map((key, index) => cellValue(row.getCell(index + 1), key))
     if (values.every((value) => value === '')) continue
     const entry = {}
-    headers.forEach((header, index) => {
-      entry[header] = values[index]
+    headers.forEach((key, index) => {
+      entry[key] = values[index]
     })
     rows.push(entry)
   }

@@ -23,6 +23,7 @@ const paymentTypeList = `"${CARD_PAYMENT_TYPES.join(',')}"`
 export const BULK_TEMPLATE_COLUMNS = [
   {
     header: 'date',
+    key: 'date',
     width: 12,
     numFmt: 'yyyy-mm-dd',
     required: true,
@@ -31,6 +32,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'time',
+    key: 'time',
     width: 10,
     numFmt: 'h:mm',
     required: true,
@@ -39,6 +41,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'trackingNumber',
+    key: 'trackingNumber',
     width: 24,
     text: true,
     required: true,
@@ -47,6 +50,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'price',
+    key: 'price',
     width: 10,
     numFmt: '0.00',
     required: true,
@@ -64,6 +68,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'service',
+    key: 'service',
     width: 24,
     required: true,
     note: 'Shipping service — pick one from the dropdown.',
@@ -79,6 +84,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'senderStreet',
+    key: 'senderStreet',
     width: 22,
     required: true,
     note: 'Sender street address, e.g. 5800 Corporate Dr.',
@@ -86,6 +92,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'senderCity',
+    key: 'senderCity',
     width: 16,
     required: true,
     note: 'Sender city, e.g. Houston.',
@@ -93,6 +100,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'senderState',
+    key: 'senderState',
     width: 12,
     required: true,
     note: 'Sender state — pick the 2-letter code from the dropdown, e.g. TX.',
@@ -108,6 +116,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'senderZip',
+    key: 'senderZip',
     width: 12,
     text: true,
     required: true,
@@ -116,6 +125,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'destCity',
+    key: 'destCity',
     width: 16,
     required: true,
     note: 'Destination city.',
@@ -123,6 +133,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'destState',
+    key: 'destState',
     width: 12,
     required: true,
     note: 'Destination state — pick the 2-letter code from the dropdown.',
@@ -138,6 +149,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'destZip',
+    key: 'destZip',
     width: 12,
     text: true,
     required: true,
@@ -146,6 +158,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'weight',
+    key: 'weight',
     width: 14,
     text: true,
     required: false,
@@ -154,6 +167,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'expectedDeliveryDate',
+    key: 'expectedDeliveryDate',
     width: 18,
     numFmt: 'yyyy-mm-dd',
     required: false,
@@ -170,6 +184,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     // header name, so spreadsheets saved with an older column order still
     // import.
     header: 'acceptanceDate',
+    key: 'acceptanceDate',
     width: 18,
     numFmt: 'yyyy-mm-dd',
     required: false,
@@ -186,6 +201,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   // keep working: every existing column keeps its position.
   {
     header: 'paymentMethod',
+    key: 'paymentMethod',
     width: 16,
     required: false,
     templates: ['label-purchase-receipt'],
@@ -202,6 +218,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'cardName',
+    key: 'cardName',
     width: 18,
     required: false,
     templates: ['label-purchase-receipt'],
@@ -210,6 +227,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'accountMasked',
+    key: 'accountMasked',
     width: 20,
     text: true,
     required: false,
@@ -219,6 +237,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'approval',
+    key: 'approval',
     width: 12,
     text: true,
     required: false,
@@ -228,6 +247,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'transaction',
+    key: 'transaction',
     width: 12,
     text: true,
     required: false,
@@ -237,6 +257,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'aid',
+    key: 'aid',
     width: 20,
     text: true,
     required: false,
@@ -246,6 +267,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'applicationLabel',
+    key: 'applicationLabel',
     width: 18,
     required: false,
     templates: ['label-purchase-receipt'],
@@ -254,6 +276,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'cardType',
+    key: 'cardType',
     width: 18,
     required: false,
     templates: ['label-purchase-receipt'],
@@ -262,6 +285,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'ufn',
+    key: 'ufn',
     width: 14,
     text: true,
     required: false,
@@ -271,6 +295,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'receiptNumber',
+    key: 'receiptNumber',
     width: 26,
     text: true,
     required: false,
@@ -280,6 +305,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
   {
     header: 'clerk',
+    key: 'clerk',
     width: 10,
     text: true,
     required: false,
@@ -289,9 +315,30 @@ export const BULK_TEMPLATE_COLUMNS = [
   },
 ]
 
+// header: what shows in Excel. key: the internal field name used by forms,
+// validation, database mapping, preview, and export. A column is renamed by
+// changing only its header; its key stays the internal name.
+export const HEADER_TO_KEY = new Map(
+  BULK_TEMPLATE_COLUMNS.flatMap((column) => [
+    [column.header.toLowerCase(), column.key]
+  ])
+)
+
 export const BULK_TEMPLATE_HEADERS = BULK_TEMPLATE_COLUMNS.map((column) => column.header)
 
-export const REQUIRED_FIELDS = BULK_TEMPLATE_COLUMNS.filter((c) => c.required).map((c) => c.header)
+export const BULK_TEMPLATE_KEYS = BULK_TEMPLATE_COLUMNS.map((column) => column.key)
+
+export const REQUIRED_FIELDS = BULK_TEMPLATE_COLUMNS.filter((c) => c.required).map((c) => c.key)
+
+/**
+ * Map a visible spreadsheet header to its internal field key.
+ *
+ * No aliases and no backward compatibility: an unknown header falls back to
+ * itself.
+ */
+export function columnKeyFor(header) {
+  return HEADER_TO_KEY.get(String(header ?? '').trim().toLowerCase()) ?? header
+}
 
 /**
  * The receipt template a sheet belongs to. An empty or unknown id falls back to
