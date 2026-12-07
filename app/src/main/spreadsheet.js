@@ -1,10 +1,13 @@
-// Spreadsheet support for bulk printing: builds the .xlsx template and reads
-// .xlsx imports. Runs in the main process (ExcelJS is a Node library) and is
-// exposed to the renderer over IPC.
+// Spreadsheet support for bulk printing: builds the .xlsx template and reads .xlsx imports. Runs in the main process (ExcelJS is a Node library) and is exposed to the renderer over IPC.
 import ExcelJS from 'exceljs'
-import { BULK_TEMPLATE_COLUMNS } from '../shared/bulk-template.js'
+import {
+  bulkColumnsForTemplate,
+  bulkTemplateId,
+  columnKeyFor
+} from '../shared/bulk-template.js'
+import { getReceiptTemplate } from '../shared/receipt-templates.js'
 
-const VALIDATION_ROWS = 200
+const VALIDATION_ROWS = 500
 const ACCENT = 'FF2563EB'
 const HEADER_FILL = 'FFEFF6FF'
 
@@ -27,18 +30,18 @@ function formatExample(column) {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
 }
 
-function buildReceiptsSheet(workbook) {
-  const sheet = workbook.addWorksheet('Receipts', {
+function buildReceiptsSheet(workbook, columns, sheetName) {
+  const sheet = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', ySplit: 1 }]
   })
 
-  BULK_TEMPLATE_COLUMNS.forEach((column, index) => {
+  columns.forEach((column, index) => {
     sheet.getColumn(index + 1).width = column.width
   })
 
   const header = sheet.getRow(1)
   header.height = 22
-  BULK_TEMPLATE_COLUMNS.forEach((column, index) => {
+  columns.forEach((column, index) => {
     const cell = header.getCell(index + 1)
     cell.value = column.header
     cell.font = { bold: true, color: { argb: 'FF1F2937' } }
@@ -49,12 +52,12 @@ function buildReceiptsSheet(workbook) {
   })
   sheet.autoFilter = {
     from: { row: 1, column: 1 },
-    to: { row: 1, column: BULK_TEMPLATE_COLUMNS.length }
+    to: { row: 1, column: columns.length }
   }
 
   // Example row: shows the expected value and format for every column.
   const example = sheet.getRow(2)
-  BULK_TEMPLATE_COLUMNS.forEach((column, index) => {
+  columns.forEach((column, index) => {
     const cell = example.getCell(index + 1)
     cell.value = column.example()
     if (column.text) cell.numFmt = '@'
@@ -63,10 +66,8 @@ function buildReceiptsSheet(workbook) {
   })
 
   // Dropdowns and numeric guards for every row the user is likely to type in.
-  // The range is written straight into the validation model: ExcelJS's own
-  // optimiser sorts addresses as strings, so per-cell validations produce
-  // overlapping sqrefs (D2:D200 + D10:D200) that Excel may report as corrupt.
-  BULK_TEMPLATE_COLUMNS.forEach((column, index) => {
+  // The range is written straight into the validation model: ExcelJS's own optimiser sorts addresses as strings, so per-cell validations produce overlapping sqrefs (D2:D200 + D10:D200) that Excel may report as corrupt.
+  columns.forEach((column, index) => {
     if (!column.validation) return
     const letter = columnLetter(index + 1)
     sheet.dataValidations.model[`${letter}2:${letter}${VALIDATION_ROWS}`] = { ...column.validation }
@@ -75,7 +76,7 @@ function buildReceiptsSheet(workbook) {
   return sheet
 }
 
-function buildInstructionsSheet(workbook) {
+function buildInstructionsSheet(workbook, columns) {
   const sheet = workbook.addWorksheet('Instructions')
   sheet.getColumn(1).width = 22
   sheet.getColumn(2).width = 12
@@ -89,7 +90,7 @@ function buildInstructionsSheet(workbook) {
   const guide = [
     [],
     ['Column', 'Required', 'Format', 'Example'],
-    ...BULK_TEMPLATE_COLUMNS.map((column) => [
+    ...columns.map((column) => [
       column.header,
       column.required ? 'Yes' : 'No',
       column.note,
@@ -133,16 +134,24 @@ function buildInstructionsSheet(workbook) {
   return sheet
 }
 
-export function buildTemplateWorkbook() {
+/**
+ * Build the bulk-print workbook for one receipt template.
+ *
+ * The sheet carries only the columns that template prints, and the first
+ * worksheet is named after the template so the file says what it is.
+ */
+export function buildTemplateWorkbook(templateId) {
+  const id = bulkTemplateId(templateId)
+  const columns = bulkColumnsForTemplate(id)
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'Invoice Generator'
-  buildReceiptsSheet(workbook)
-  buildInstructionsSheet(workbook)
+  buildReceiptsSheet(workbook, columns, getReceiptTemplate(id).name)
+  buildInstructionsSheet(workbook, columns)
   return workbook
 }
 
-export async function buildTemplateBuffer() {
-  return await buildTemplateWorkbook().xlsx.writeBuffer()
+export async function buildTemplateBuffer(templateId) {
+  return await buildTemplateWorkbook(templateId).xlsx.writeBuffer()
 }
 
 function pad(part) {
@@ -151,10 +160,10 @@ function pad(part) {
 
 // ExcelJS does not apply the cell's number format to `cell.text` for date
 // cells, so date/time cells are formatted here from their Date value.
-function cellValue(cell, header) {
+function cellValue(cell, key) {
   const value = cell.value
   if (value instanceof Date) {
-    if (header === 'time') return `${pad(value.getHours())}:${pad(value.getMinutes())}`
+    if (key === 'time') return `${pad(value.getHours())}:${pad(value.getMinutes())}`
     return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
   }
   if (value && typeof value === 'object' && value.result !== undefined) {
@@ -176,21 +185,25 @@ export async function parseSpreadsheet(buffer) {
   if (!sheet) return { headers: [], rows: [] }
 
   const headerRow = sheet.getRow(1)
-  const headers = []
+  const rawHeaders = []
   headerRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-    headers[colNumber - 1] = String(cell.text ?? '').trim()
+    rawHeaders[colNumber - 1] = String(cell.text ?? '').trim()
   })
-  while (headers.length && !headers[headers.length - 1]) headers.pop()
-  if (!headers.length) return { headers: [], rows: [] }
+  while (rawHeaders.length && !rawHeaders[rawHeaders.length - 1]) rawHeaders.pop()
+  if (!rawHeaders.length) return { headers: [], rows: [] }
+
+  // Normalize visible headers to internal field keys so every consumer
+  // (validation, forms, database mapping) works with one name.
+  const headers = rawHeaders.map((header) => columnKeyFor(header))
 
   const rows = []
   for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber++) {
     const row = sheet.getRow(rowNumber)
-    const values = headers.map((header, index) => cellValue(row.getCell(index + 1), header))
+    const values = headers.map((key, index) => cellValue(row.getCell(index + 1), key))
     if (values.every((value) => value === '')) continue
     const entry = {}
-    headers.forEach((header, index) => {
-      entry[header] = values[index]
+    headers.forEach((key, index) => {
+      entry[key] = values[index]
     })
     rows.push(entry)
   }

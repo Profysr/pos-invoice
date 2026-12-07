@@ -1,6 +1,6 @@
 {
   "name": "invoice-generator",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Local-first Windows invoice and thermal receipt generator",
   "main": "./out/main/index.js",
   "type": "module",
@@ -60,7 +60,6 @@
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "iconv-lite": "^0.7.3",
-    "papaparse": "^5.7.1",
     "retail-print-kit": "file:./packages/retail-print-kit-0.4.4.tgz",
     "usb": "2.19.2"
   },

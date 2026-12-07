@@ -113,8 +113,7 @@ export function reconcileBatches({ database }) {
     } else if (failedPrints === 0 && linked === batch.totalReceipts) {
       status = 'completed'
     } else {
-      // Interrupted or partly failed: the batch is incomplete, so it stays
-      // retryable and downloadable.
+      // Interrupted or partly failed: the batch is incomplete, so it stays retryable and downloadable.
       status = 'partially_failed'
     }
 

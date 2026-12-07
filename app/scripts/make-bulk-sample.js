@@ -11,8 +11,12 @@
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { buildTemplateWorkbook, parseSpreadsheet } from '../src/main/spreadsheet.js'
-import { BULK_TEMPLATE_COLUMNS } from '../src/shared/bulk-template.js'
-import { validateCsvImport } from '../src/renderer/src/pages/bulk/validation.js'
+import { bulkColumnsForTemplate } from '../src/shared/bulk-template.js'
+import { validateImport } from '../src/renderer/src/pages/bulk/validation.js'
+
+// The same columns the workbook below is built from: the rows have to be
+// written into the columns the sheet actually has.
+const COLUMNS = bulkColumnsForTemplate()
 
 // A complete, valid row — every override below stays valid except where noted.
 const BASE = {
@@ -139,7 +143,7 @@ const ERROR_ROWS = [
 function writeRows(sheet, rows) {
   rows.forEach((values, index) => {
     const row = sheet.getRow(index + 2)
-    BULK_TEMPLATE_COLUMNS.forEach((column, colIndex) => {
+    COLUMNS.forEach((column, colIndex) => {
       const cell = row.getCell(colIndex + 1)
       cell.value = values[column.header] ?? null
       if (column.text) cell.numFmt = '@'
@@ -165,7 +169,7 @@ async function writeFileNamed(name, buffer) {
 const validBuffer = await buildSample(VALID_ROWS)
 await writeFileNamed('bulk-print-sample.xlsx', validBuffer)
 
-const validResult = validateCsvImport(await parseSpreadsheet(validBuffer))
+const validResult = validateImport(await parseSpreadsheet(validBuffer))
 if (!validResult.valid) {
   validResult.rows
     .filter((row) => !row.isValid)
@@ -185,7 +189,7 @@ const errorBuffer = await buildSample(
 )
 await writeFileNamed('bulk-print-sample-errors.xlsx', errorBuffer)
 
-const errorResult = validateCsvImport(await parseSpreadsheet(errorBuffer))
+const errorResult = validateImport(await parseSpreadsheet(errorBuffer))
 errorResult.rows.forEach((row, index) => {
   const expected = ERROR_ROWS[index].expected
   const hit = row.errors.some((message) => message.includes(expected))

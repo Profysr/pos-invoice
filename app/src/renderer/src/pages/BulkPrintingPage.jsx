@@ -13,7 +13,6 @@ import {
 import { notifications } from '@mantine/notifications'
 import {
   IconCloudUpload,
-  IconFileTypeCsv,
   IconFileTypeXls,
   IconPrinter
 } from '@tabler/icons-react'
@@ -31,9 +30,28 @@ function formatFileSize(bytes) {
 }
 
 export default function BulkPrintingPage() {
+  // The receipt template selected in Settings drives everything on this page:
+  // the preview shows its layout, the downloaded sheet carries its columns and
+  // an imported sheet is checked against it.
+  const [receiptTemplateId, setReceiptTemplateId] = useState('')
+  useEffect(() => {
+    let active = true
+    const request = window.invoiceApi?.getReceiptTemplate
+      ? window.invoiceApi.getReceiptTemplate()
+      : Promise.resolve('')
+    request
+      .then((id) => {
+        if (active) setReceiptTemplateId(id || '')
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
   const {
-    // CSV side
-    csvFile,
+    // File side
+    selectedFile,
     fileName,
     validation,
     validRows,
@@ -66,28 +84,11 @@ export default function BulkPrintingPage() {
     handleEditStart,
     handleEditSave,
     handleEditCancel
-  } = useBulkPrinting(window.invoiceApi)
+  } = useBulkPrinting(window.invoiceApi, receiptTemplateId)
 
   const isPrinting = status === 'printing'
   const fileInputRef = useRef(null)
   const printProgressRef = useRef(null)
-
-  // Bulk receipts use the template selected in Settings; the preview has to show the same layout that will print.
-  const [receiptTemplateId, setReceiptTemplateId] = useState('')
-  useEffect(() => {
-    let active = true
-    const request = window.invoiceApi?.getReceiptTemplate
-      ? window.invoiceApi.getReceiptTemplate()
-      : Promise.resolve('')
-    request
-      .then((id) => {
-        if (active) setReceiptTemplateId(id || '')
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [])
 
   // Scroll the print progress container into view when printing starts.
   useEffect(() => {
@@ -102,20 +103,17 @@ export default function BulkPrintingPage() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }, [handleRemoveFile])
 
-  const handleTemplateDownloadWithFeedback = useCallback(
-    async (format) => {
-      try {
-        await handleTemplateDownload(format)
-      } catch (error) {
-        notifications.show({
-          color: 'red',
-          title: 'Template download failed',
-          message: error instanceof Error ? error.message : String(error)
-        })
-      }
-    },
-    [handleTemplateDownload]
-  )
+  const handleTemplateDownloadWithFeedback = useCallback(async () => {
+    try {
+      await handleTemplateDownload()
+    } catch (error) {
+      notifications.show({
+        color: 'red',
+        title: 'Template download failed',
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }, [handleTemplateDownload])
 
   const handlePrintAllWithFeedback = useCallback(async () => {
     const result = await handlePrintAll(window.invoiceApi)
@@ -244,7 +242,7 @@ export default function BulkPrintingPage() {
             size="sm"
             leftSection={<IconCloudUpload size={16} />}
             disabled={isPrinting}
-            onClick={() => handleTemplateDownloadWithFeedback('xlsx')}
+            onClick={() => handleTemplateDownloadWithFeedback()}
           >
             Download Template
           </Button>
@@ -270,7 +268,7 @@ export default function BulkPrintingPage() {
 
             <Stack align="center" gap={4}>
               <Text fw={600} size="sm">
-                {csvFile ? 'File selected' : 'Upload your file'}
+                {selectedFile ? 'File selected' : 'Upload your file'}
               </Text>
               <Text size="xs" c="dimmed" ta="center">
                 Drag and drop your file here, or browse from your computer.
@@ -280,13 +278,13 @@ export default function BulkPrintingPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".xlsx,.xlsm,.csv,text/csv"
+              accept=".xlsx,.xlsm"
               onChange={handleFileChange}
               disabled={isPrinting}
               hidden
             />
 
-            {!csvFile ? (
+            {!selectedFile ? (
               <Button
                 size="sm"
                 variant="light"
@@ -300,18 +298,14 @@ export default function BulkPrintingPage() {
                 <Group justify="space-between" wrap="nowrap">
                   <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                     <ThemeIcon variant="light" color="green" size="lg">
-                      {/\.xlsx?$/i.test(fileName) ? (
-                        <IconFileTypeXls size={20} />
-                      ) : (
-                        <IconFileTypeCsv size={20} />
-                      )}
+                      <IconFileTypeXls size={20} />
                     </ThemeIcon>
                     <Stack gap={2} style={{ minWidth: 0 }}>
                       <Text size="sm" fw={600} truncate>
                         {fileName}
                       </Text>
                       <Text size="xs" c="dimmed">
-                        {formatFileSize(csvFile.size)} • Ready for validation
+                        {formatFileSize(selectedFile.size)} • Ready for validation
                       </Text>
                     </Stack>
                   </Group>
@@ -330,7 +324,7 @@ export default function BulkPrintingPage() {
             )}
 
             <Text size="xs" c="dimmed">
-              Supported formats: Excel (.xlsx) and CSV — same columns in both
+              Supported format: Excel (.xlsx, .xlsm)
             </Text>
           </Stack>
         </Paper>
@@ -415,7 +409,7 @@ export default function BulkPrintingPage() {
         )}
       </Stack>
 
-      {/* Edit receipt modal: opens the invoice form (with preview) for the selected CSV row. */}
+      {/* Edit receipt modal: opens the invoice form (with preview) for the selected row. */}
       <Modal
         opened={Boolean(editingRowNumber && editingEntry)}
         onClose={handleEditCancel}

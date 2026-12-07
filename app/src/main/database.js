@@ -659,7 +659,10 @@ export function createDatabaseStore(databasePath) {
       if (connectionType === 'network' && !networkHost) {
         throw new Error('Network host is required')
       }
-      if (connectionType === 'network' && (!Number.isInteger(networkPort) || networkPort < 1 || networkPort > 65535)) {
+      if (
+        connectionType === 'network' &&
+        (!Number.isInteger(networkPort) || networkPort < 1 || networkPort > 65535)
+      ) {
         throw new Error('Network port must be between 1 and 65535')
       }
       if (connectionType === 'usb') {
@@ -684,8 +687,7 @@ export function createDatabaseStore(databasePath) {
       const timeoutMs = input?.timeoutMs ?? 5000
       if (typeof cutAfterPrint !== 'boolean')
         throw new Error('Cut after print must be true or false')
-      if (typeof partialCut !== 'boolean')
-        throw new Error('Partial cut must be true or false')
+      if (typeof partialCut !== 'boolean') throw new Error('Partial cut must be true or false')
       const font = optionalText(input?.font, 'Receipt font')
       if (font !== undefined && !['a', 'b'].includes(font)) {
         throw new Error('Receipt font must be "a" or "b"')
@@ -960,7 +962,9 @@ export function createDatabaseStore(databasePath) {
     },
 
     deleteInvoice(id) {
-      throw new Error('Invoice deletion is disabled. Receipts are retained for batch history integrity.')
+      throw new Error(
+        'Invoice deletion is disabled. Receipts are retained for batch history integrity.'
+      )
     },
 
     setInvoicePrintStatus(id, status) {
@@ -1186,9 +1190,7 @@ export function createDatabaseStore(databasePath) {
     listBatchesByStatus(status) {
       const wanted = requiredText(status, 'Batch status')
       return database
-        .prepare(
-          `SELECT * FROM print_batches WHERE status = ? ORDER BY created_at ASC, id ASC`
-        )
+        .prepare(`SELECT * FROM print_batches WHERE status = ? ORDER BY created_at ASC, id ASC`)
         .all(wanted)
         .map((row) => ({
           id: row.id,
@@ -1231,9 +1233,7 @@ export function createDatabaseStore(databasePath) {
 
     getBatch(batchId) {
       const id = requiredText(batchId, 'Batch id')
-      const batch = database
-        .prepare('SELECT * FROM print_batches WHERE id = ?')
-        .get(id)
+      const batch = database.prepare('SELECT * FROM print_batches WHERE id = ?').get(id)
       if (!batch) return null
       // One JOIN instead of one lookup per receipt: a 600-receipt batch used
       // to run 601 queries. The invoice row owns the print status - it is
@@ -1281,13 +1281,7 @@ export function createDatabaseStore(databasePath) {
                SET status = ?, successful_prints = ?, failed_prints = ?, total_receipts = ?
              WHERE id = ?`
           )
-          .run(
-            status,
-            successfulPrints,
-            failedPrints,
-            Math.max(Number(totalReceipts) || 0, 0),
-            id
-          )
+          .run(status, successfulPrints, failedPrints, Math.max(Number(totalReceipts) || 0, 0), id)
       }
       return true
     },

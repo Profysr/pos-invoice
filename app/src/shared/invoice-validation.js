@@ -1,6 +1,6 @@
 // Field rules shared by the receipt form and the bulk importer.
 //
-// One rule set, one set of messages: the Mantine form (src/renderer) and the CSV/XLSX importer both call these validators, so a value that is accepted in one place is accepted in the other.
+// One rule set, one set of messages: the Mantine form (src/renderer) and the bulk importer both call these validators, so a value that is accepted in one place is accepted in the other.
 import { CARD_PAYMENT_TYPES, parseMoneyToMinorUnits } from './invoice.js'
 import { SHIPPING_SERVICES } from './shipping-services.js'
 import { US_STATE_CODES } from './us-states.js'
@@ -29,7 +29,17 @@ export const RECEIPT_FIELD_LABELS = {
   weightOz: 'Weight (oz)',
   expectedDeliveryDate: 'Expected delivery',
   acceptanceDate: 'Acceptance date',
-  paymentMethod: 'Payment type'
+  paymentMethod: 'Payment type',
+  cardName: 'Card name',
+  accountMasked: 'Account number',
+  approval: 'Approval code',
+  transaction: 'Transaction number',
+  aid: 'AID',
+  applicationLabel: 'Application label',
+  cardType: 'Card type',
+  ufn: 'UFN',
+  receiptNumber: 'Receipt number',
+  clerk: 'Clerk'
 }
 
 function text(value) {
@@ -84,6 +94,12 @@ function weightOzError(value) {
 }
 
 // Every validator returns an error message, or null when the value is valid.
+//
+// Payment and receipt details are only required when their section toggle is
+// on (includePayment / includeReceipt). The toggles default to on for the
+// purchase receipt and are locked off for the scan receipt, so scan receipts
+// never hit these required checks. Bulk-import rows never set the toggles, so
+// they keep the previous optional behavior.
 export const RECEIPT_VALIDATORS = {
   date: (value) =>
     required(value, 'Date') ??
@@ -116,13 +132,34 @@ export const RECEIPT_VALIDATORS = {
     text(value) === '' ? null : isRealDate(value) ? null : 'Expected delivery must be yyyy-mm-dd',
   acceptanceDate: (value) =>
     text(value) === '' ? null : isRealDate(value) ? null : 'Acceptance date must be yyyy-mm-dd',
-  paymentMethod: (value) => {
+  paymentMethod: (value, values) => {
+    if (!values?.includePayment) return null
     const method = text(value)
-    if (!method) return null
+    if (!method) return 'Payment type is required'
     return CARD_PAYMENT_TYPES.some((type) => type.toLowerCase() === method.toLowerCase())
       ? null
       : `Payment type must be one of: ${CARD_PAYMENT_TYPES.join(', ')}`
-  }
+  },
+  cardName: (value, values) =>
+    !values?.includePayment ? null : required(value, 'Card name'),
+  accountMasked: (value, values) =>
+    !values?.includePayment ? null : required(value, 'Account number'),
+  approval: (value, values) =>
+    !values?.includePayment ? null : required(value, 'Approval code'),
+  transaction: (value, values) =>
+    !values?.includePayment ? null : required(value, 'Transaction number'),
+  aid: (value, values) =>
+    !values?.includePayment ? null : required(value, 'AID'),
+  applicationLabel: (value, values) =>
+    !values?.includePayment ? null : required(value, 'Application label'),
+  cardType: (value, values) =>
+    !values?.includePayment ? null : required(value, 'Card type'),
+  ufn: (value, values) =>
+    !values?.includeReceipt ? null : required(value, 'UFN'),
+  receiptNumber: (value, values) =>
+    !values?.includeReceipt ? null : required(value, 'Receipt number'),
+  clerk: (value, values) =>
+    !values?.includeReceipt ? null : required(value, 'Clerk')
 }
 
 // Validate a whole receipt-shaped object (form values or an imported row).
