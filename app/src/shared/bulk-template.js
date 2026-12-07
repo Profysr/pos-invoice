@@ -26,7 +26,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 12,
     numFmt: 'yyyy-mm-dd',
     required: true,
-    note: 'Receipt date (yyyy-mm-dd). Leave empty to use today.',
+    note: 'Shipping date (yyyy-mm-dd). Leave empty to use today.',
     example: () => new Date()
   },
   {
@@ -34,7 +34,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 10,
     numFmt: 'h:mm',
     required: true,
-    note: 'Receipt time (h:mm). Leave empty to use the current time.',
+    note: 'Shipping time (h:mm). Leave empty to use the current time.',
     example: () => new Date()
   },
   {
@@ -78,31 +78,24 @@ export const BULK_TEMPLATE_COLUMNS = [
     }
   },
   {
-    header: 'senderName',
-    width: 18,
-    required: true,
-    note: 'Sender (store) name — printed at the top of the receipt.',
-    example: () => 'DE MOSS'
-  },
-  {
     header: 'senderStreet',
     width: 22,
     required: true,
-    note: 'Sender street address.',
+    note: 'Sender street address, e.g. 5800 Corporate Dr.',
     example: () => '5800 Corporate Dr'
   },
   {
     header: 'senderCity',
     width: 16,
     required: true,
-    note: 'Sender city.',
+    note: 'Sender city, e.g. Houston.',
     example: () => 'Houston'
   },
   {
     header: 'senderState',
     width: 12,
     required: true,
-    note: 'Sender state — pick the 2-letter code from the dropdown.',
+    note: 'Sender state — pick the 2-letter code from the dropdown, e.g. TX.',
     example: () => 'TX',
     validation: {
       type: 'list',
@@ -118,16 +111,8 @@ export const BULK_TEMPLATE_COLUMNS = [
     width: 12,
     text: true,
     required: true,
-    note: 'Sender ZIP — 5 digits (12345) or 5+4 (12345-1234). Formatted as text so leading zeros survive.',
+    note: 'Sender ZIP — 5 digits (12345) or 5+4 digits (12345-1234). Formatted as text so leading zeros survive. Example: 77036 or 77036-1234.',
     example: () => '77036'
-  },
-  {
-    header: 'senderContact',
-    width: 18,
-    text: true,
-    required: false,
-    note: 'Sender phone (optional).',
-    example: () => '(800)275-8777'
   },
   {
     header: 'destCity',
@@ -200,99 +185,11 @@ export const BULK_TEMPLATE_COLUMNS = [
   // Appended (never inserted) so spreadsheets saved with older column orders
   // keep working: every existing column keeps its position.
   {
-    header: 'cardName',
-    width: 18,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Card holder name (optional).',
-    example: () => 'MasterCard'
-  },
-  {
-    header: 'accountMasked',
-    width: 20,
-    text: true,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Account Number (optional).',
-    example: () => 'XXXXXXXXXXXX2786'
-  },
-  {
-    header: 'approval',
-    width: 12,
-    text: true,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Card approval code (optional).',
-    example: () => '89905P'
-  },
-  {
-    header: 'transaction',
-    width: 12,
-    text: true,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Card transaction number (optional).',
-    example: () => '614'
-  },
-  {
-    header: 'aid',
-    width: 20,
-    text: true,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Card AID (optional).',
-    example: () => 'A0000000041010'
-  },
-  {
-    header: 'applicationLabel',
-    width: 18,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Card application label (optional).',
-    example: () => 'MASTERCARD'
-  },
-  {
-    header: 'cardType',
-    width: 18,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Card type (optional).',
-    example: () => 'MASTERCARD'
-  },
-  {
-    header: 'ufn',
-    width: 14,
-    text: true,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Receipt UFN (optional).',
-    example: () => '055445-0660'
-  },
-  {
-    header: 'receiptNumber',
-    width: 26,
-    text: true,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Receipt number (optional).',
-    example: () => '840-59560144-1-8467728-2'
-  },
-  {
-    header: 'clerk',
-    width: 10,
-    text: true,
-    required: false,
-    templates: ['label-purchase-receipt'],
-    note: 'Clerk number (optional).',
-    example: () => '09'
-  },
-  // Appended (never inserted) like the columns above: spreadsheets saved with an older column order keep every existing value in place.
-  {
     header: 'paymentMethod',
     width: 16,
     required: false,
     templates: ['label-purchase-receipt'],
-    note: 'Card payment type (optional) — Credit or Debit. Leave empty for Credit.',
+    note: 'Card payment type (optional) — Credit or Debit. Leave empty if not required.',
     example: () => 'Credit',
     validation: {
       type: 'list',
@@ -302,7 +199,94 @@ export const BULK_TEMPLATE_COLUMNS = [
       errorTitle: 'Unknown payment type',
       error: `Pick one of: ${CARD_PAYMENT_TYPES.join(', ')}`
     }
-  }
+  },
+  {
+    header: 'cardName',
+    width: 18,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Card holder name (optional). Leave empty if not required.',
+    example: () => 'MasterCard'
+  },
+  {
+    header: 'accountMasked',
+    width: 20,
+    text: true,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Account Number (optional). Leave empty if not required.',
+    example: () => 'XXXXXXXXXXXX2786'
+  },
+  {
+    header: 'approval',
+    width: 12,
+    text: true,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Card approval code (optional). Leave empty if not required.',
+    example: () => '89905P'
+  },
+  {
+    header: 'transaction',
+    width: 12,
+    text: true,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Card transaction number (optional). Leave empty if not required.',
+    example: () => '614'
+  },
+  {
+    header: 'aid',
+    width: 20,
+    text: true,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Card AID (optional). Leave empty if not required.',
+    example: () => 'A0000000041010'
+  },
+  {
+    header: 'applicationLabel',
+    width: 18,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Card application label (optional), e.g. MASTERCARD. Leave empty if not required.',
+    example: () => 'MASTERCARD'
+  },
+  {
+    header: 'cardType',
+    width: 18,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Card type (optional), e.g. MASTERCARD. Leave empty if not required.',
+    example: () => 'MASTERCARD'
+  },
+  {
+    header: 'ufn',
+    width: 14,
+    text: true,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Receipt UFN (optional). Leave empty if not required.',
+    example: () => '055445-0660'
+  },
+  {
+    header: 'receiptNumber',
+    width: 26,
+    text: true,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Receipt number (optional). Leave empty if not required.',
+    example: () => '840-59560144-1-8467728-2'
+  },
+  {
+    header: 'clerk',
+    width: 10,
+    text: true,
+    required: false,
+    templates: ['label-purchase-receipt'],
+    note: 'Clerk number (optional). Leave empty if not required.',
+    example: () => '09'
+  },
 ]
 
 export const BULK_TEMPLATE_HEADERS = BULK_TEMPLATE_COLUMNS.map((column) => column.header)
