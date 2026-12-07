@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Burger, NavLink, ScrollArea } from '@mantine/core'
 import { IconFileInvoice, IconHistory, IconPrinter, IconSettings } from '@tabler/icons-react'
 import UpdatesControl from './UpdatesControl'
@@ -16,8 +15,6 @@ function AppSidebar({
   collapsed = true,
   onToggle = () => {}
 }) {
-  const [hovered, setHovered] = useState(null)
-
   return (
     <aside className="app-sidebar" data-collapsed={collapsed ? 'true' : undefined}>
       <div className="app-brand">
@@ -33,7 +30,6 @@ function AppSidebar({
         <nav className="app-sidebar-nav" aria-label="Main navigation">
           {navItems.map(({ id, label, icon: Icon, color }) => {
             const isActive = activeView === id
-            const isHighlighted = isActive || hovered === id
             return (
               <NavLink
                 key={id}
@@ -43,31 +39,23 @@ function AppSidebar({
                 title={label}
                 leftSection={<Icon size={18} stroke={1.6} />}
                 active={isActive}
-                onClick={() => {
-                  setHovered(null)
-                  onNavigate(id)
-                }}
-                onMouseEnter={() => setHovered(id)}
-                onMouseLeave={() => setHovered(null)}
-                style={(theme) => {
-                  // Items with their own color get a dark fill so they stand apart.
-                  const c = color ? theme.colors[color] : theme.colors.accent
-                  const dark = Boolean(color)
-                  return {
-                    borderRadius: theme.radius.sm,
-                    color: isActive && dark
-                      ? theme.white
-                      : isHighlighted
-                        ? c[dark ? 8 : 6]
-                        : theme.colors.dark[7],
-                    background: isActive
-                      ? c[dark ? 8 : 0]
-                      : dark && isHighlighted
-                        ? c[0]
-                        : undefined,
-                    fontWeight: isActive ? 600 : 400
-                  }
-                }}
+                onClick={() => onNavigate(id)}
+                style={(theme) =>
+                  color
+                    ? // One constant look for colored items: the active state, always.
+                      {
+                        borderRadius: theme.radius.sm,
+                        background: theme.colors[color][8],
+                        color: theme.white,
+                        fontWeight: 600
+                      }
+                    : {
+                        borderRadius: theme.radius.sm,
+                        color: isActive ? theme.colors.accent[6] : theme.colors.dark[7],
+                        background: isActive ? theme.colors.accent[0] : undefined,
+                        fontWeight: isActive ? 600 : 400
+                      }
+                }
               />
             )
           })}
