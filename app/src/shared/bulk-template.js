@@ -22,7 +22,7 @@ const paymentTypeList = `"${CARD_PAYMENT_TYPES.join(',')}"`
 
 export const BULK_TEMPLATE_COLUMNS = [
   {
-    header: 'date',
+    header: 'Shipping Date',
     key: 'date',
     width: 12,
     numFmt: 'yyyy-mm-dd',
@@ -31,7 +31,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => new Date()
   },
   {
-    header: 'time',
+    header: 'Shipping Time',
     key: 'time',
     width: 10,
     numFmt: 'h:mm',
@@ -40,7 +40,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => new Date()
   },
   {
-    header: 'trackingNumber',
+    header: 'Tracking ID',
     key: 'trackingNumber',
     width: 24,
     text: true,
@@ -49,7 +49,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '9201990367007536409945'
   },
   {
-    header: 'price',
+    header: 'Price',
     key: 'price',
     width: 10,
     numFmt: '0.00',
@@ -67,7 +67,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     }
   },
   {
-    header: 'service',
+    header: 'Shipping Service',
     key: 'service',
     width: 24,
     required: true,
@@ -83,7 +83,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     }
   },
   {
-    header: 'senderStreet',
+    header: 'Sender Street',
     key: 'senderStreet',
     width: 22,
     required: true,
@@ -91,7 +91,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '5800 Corporate Dr'
   },
   {
-    header: 'senderCity',
+    header: 'Sender City',
     key: 'senderCity',
     width: 16,
     required: true,
@@ -99,7 +99,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => 'Houston'
   },
   {
-    header: 'senderState',
+    header: 'Sender State',
     key: 'senderState',
     width: 12,
     required: true,
@@ -115,7 +115,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     }
   },
   {
-    header: 'senderZip',
+    header: 'Sender ZIP',
     key: 'senderZip',
     width: 12,
     text: true,
@@ -124,7 +124,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '77036'
   },
   {
-    header: 'destCity',
+    header: 'Destination City',
     key: 'destCity',
     width: 16,
     required: true,
@@ -132,7 +132,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => 'DANBURY'
   },
   {
-    header: 'destState',
+    header: 'Destination State',
     key: 'destState',
     width: 12,
     required: true,
@@ -148,7 +148,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     }
   },
   {
-    header: 'destZip',
+    header: 'Destination ZIP',
     key: 'destZip',
     width: 12,
     text: true,
@@ -157,7 +157,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '06810'
   },
   {
-    header: 'weight',
+    header: 'Package Weight',
     key: 'weight',
     width: 14,
     text: true,
@@ -166,7 +166,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '14 lb 6 oz'
   },
   {
-    header: 'expectedDeliveryDate',
+    header: 'Expected Delivery Date',
     key: 'expectedDeliveryDate',
     width: 18,
     numFmt: 'yyyy-mm-dd',
@@ -183,7 +183,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     // Placed with the other date columns. The importer matches columns by
     // header name, so spreadsheets saved with an older column order still
     // import.
-    header: 'acceptanceDate',
+    header: 'Acceptance Date',
     key: 'acceptanceDate',
     width: 18,
     numFmt: 'yyyy-mm-dd',
@@ -200,7 +200,7 @@ export const BULK_TEMPLATE_COLUMNS = [
   // Appended (never inserted) so spreadsheets saved with older column orders
   // keep working: every existing column keeps its position.
   {
-    header: 'paymentMethod',
+    header: 'Payment Type',
     key: 'paymentMethod',
     width: 16,
     required: false,
@@ -217,7 +217,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     }
   },
   {
-    header: 'cardName',
+    header: 'Card Holder Name',
     key: 'cardName',
     width: 18,
     required: false,
@@ -226,7 +226,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => 'MasterCard'
   },
   {
-    header: 'accountMasked',
+    header: 'Account Number',
     key: 'accountMasked',
     width: 20,
     text: true,
@@ -236,7 +236,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => 'XXXXXXXXXXXX2786'
   },
   {
-    header: 'approval',
+    header: 'Approval Code',
     key: 'approval',
     width: 12,
     text: true,
@@ -246,7 +246,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '89905P'
   },
   {
-    header: 'transaction',
+    header: 'Transaction Number',
     key: 'transaction',
     width: 12,
     text: true,
@@ -256,7 +256,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '614'
   },
   {
-    header: 'aid',
+    header: 'AID',
     key: 'aid',
     width: 20,
     text: true,
@@ -266,7 +266,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => 'A0000000041010'
   },
   {
-    header: 'applicationLabel',
+    header: 'Application Label',
     key: 'applicationLabel',
     width: 18,
     required: false,
@@ -275,7 +275,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => 'MASTERCARD'
   },
   {
-    header: 'cardType',
+    header: 'Card Type',
     key: 'cardType',
     width: 18,
     required: false,
@@ -284,7 +284,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => 'MASTERCARD'
   },
   {
-    header: 'ufn',
+    header: 'Receipt UFN',
     key: 'ufn',
     width: 14,
     text: true,
@@ -294,7 +294,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '055445-0660'
   },
   {
-    header: 'receiptNumber',
+    header: 'Receipt Number',
     key: 'receiptNumber',
     width: 26,
     text: true,
@@ -304,7 +304,7 @@ export const BULK_TEMPLATE_COLUMNS = [
     example: () => '840-59560144-1-8467728-2'
   },
   {
-    header: 'clerk',
+    header: 'Clerk Number',
     key: 'clerk',
     width: 10,
     text: true,
