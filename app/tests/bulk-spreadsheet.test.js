@@ -1,7 +1,11 @@
 import { ok, strictEqual, deepStrictEqual } from 'node:assert/strict'
 import test from 'node:test'
 import { buildTemplateBuffer, parseSpreadsheet } from '../src/main/spreadsheet.js'
-import { REQUIRED_FIELDS, bulkColumnsForTemplate } from '../src/shared/bulk-template.js'
+import {
+  REQUIRED_FIELDS,
+  bulkColumnsForTemplate,
+  compareSheetColumns
+} from '../src/shared/bulk-template.js'
 import { US_STATE_CODES } from '../src/shared/us-states.js'
 
 async function readTemplate(templateId) {
@@ -11,7 +15,10 @@ async function readTemplate(templateId) {
 
 test('spreadsheet template: header row matches the shared column spec', async () => {
   const { headers } = await readTemplate()
-  deepStrictEqual(headers, bulkColumnsForTemplate().map((column) => column.header))
+  deepStrictEqual(
+    headers,
+    bulkColumnsForTemplate().map((column) => column.header)
+  )
 })
 
 test('spreadsheet template: the label purchase sheet keeps the expected delivery date and drops the acceptance date', async () => {
@@ -37,7 +44,8 @@ test('spreadsheet template: the label scan sheet keeps the acceptance date and d
     'receiptNumber',
     'clerk'
   ]
-  dropped.forEach((header) => ok(!headers.includes(header), `${header} should not be on the label scan sheet`))
+  const dead = dropped.filter((header) => headers.includes(header))
+  deepStrictEqual(dead, [], 'these columns belong to the purchase sheet only')
 })
 
 test('spreadsheet template: the worksheet is named after the receipt template', async () => {
@@ -99,4 +107,45 @@ test('parseSpreadsheet: empty workbook returns no headers or rows', async () => 
   const workbook = new ExcelJS.Workbook()
   const buffer = await workbook.xlsx.writeBuffer()
   deepStrictEqual(await parseSpreadsheet(buffer), { headers: [], rows: [] })
+})
+
+test('compareSheetColumns: a sheet built for its own template reports nothing', () => {
+  const headers = bulkColumnsForTemplate('label-scan-receipt').map((column) => column.header)
+  deepStrictEqual(compareSheetColumns(headers, 'label-scan-receipt'), {
+    unexpectedOnly: [],
+    missingOnly: []
+  })
+})
+
+test('compareSheetColumns: a purchase sheet on the scan template reports the dead and the missing columns', () => {
+  const headers = bulkColumnsForTemplate('label-purchase-receipt').map((column) => column.header)
+  const { unexpectedOnly, missingOnly } = compareSheetColumns(headers, 'label-scan-receipt')
+  ok(
+    unexpectedOnly.includes('expectedDeliveryDate'),
+    'expectedDeliveryDate is dead on a scan sheet'
+  )
+  ok(unexpectedOnly.includes('clerk'), 'clerk is dead on a scan sheet')
+  ok(!unexpectedOnly.includes('trackingNumber'), 'trackingNumber belongs to both templates')
+  deepStrictEqual(missingOnly, ['acceptanceDate'])
+})
+
+test('compareSheetColumns: a scan sheet on the purchase template reports the dead and the missing columns', () => {
+  const headers = bulkColumnsForTemplate('label-scan-receipt').map((column) => column.header)
+  const { unexpectedOnly, missingOnly } = compareSheetColumns(headers, 'label-purchase-receipt')
+  deepStrictEqual(unexpectedOnly, ['acceptanceDate'])
+  ok(missingOnly.includes('expectedDeliveryDate'), 'expectedDeliveryDate is missing')
+  ok(missingOnly.includes('clerk'), 'clerk is missing')
+})
+
+test('compareSheetColumns: headers outside the spec are ignored', () => {
+  const headers = bulkColumnsForTemplate('label-scan-receipt').map((column) => column.header)
+  deepStrictEqual(compareSheetColumns([...headers, 'myNotes'], 'label-scan-receipt'), {
+    unexpectedOnly: [],
+    missingOnly: []
+  })
+})
+
+test('compareSheetColumns: an unknown template id falls back to the default template', () => {
+  const headers = bulkColumnsForTemplate('label-purchase-receipt').map((column) => column.header)
+  deepStrictEqual(compareSheetColumns(headers, ''), { unexpectedOnly: [], missingOnly: [] })
 })

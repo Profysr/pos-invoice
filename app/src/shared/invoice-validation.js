@@ -1,6 +1,6 @@
 // Field rules shared by the receipt form and the bulk importer.
 //
-// One rule set, one set of messages: the Mantine form (src/renderer) and the CSV/XLSX importer both call these validators, so a value that is accepted in one place is accepted in the other.
+// One rule set, one set of messages: the Mantine form (src/renderer) and the bulk importer both call these validators, so a value that is accepted in one place is accepted in the other.
 import { CARD_PAYMENT_TYPES, parseMoneyToMinorUnits } from './invoice.js'
 import { SHIPPING_SERVICES } from './shipping-services.js'
 import { US_STATE_CODES } from './us-states.js'

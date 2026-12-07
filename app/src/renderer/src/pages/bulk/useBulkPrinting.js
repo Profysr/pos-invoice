@@ -1,21 +1,35 @@
 import { useCallback, useRef, useState } from 'react'
-import { parseCsv } from './csv.js'
-import { validateCsvImport, buildCsvTemplate, formatWeight, REQUIRED_FIELDS } from './validation.js'
+import { validateImport, formatWeight, REQUIRED_FIELDS } from './validation.js'
+import { compareSheetColumns } from '../../../../shared/bulk-template.js'
 import { formatSenderContact } from '../../../../shared/invoice.js'
+import { getReceiptTemplateName } from '../../../../shared/receipt-templates.js'
 import { isPrintableProfile } from '../../../../shared/paper.js'
 import { runBatchPrint, buildInvoicePayload } from './runBatch.js'
 
-// .xlsx / .xlsm are read by the main process; everything else is treated as CSV.
-function isSpreadsheet(fileName) {
-  return /\.xlsx?$/i.test(String(fileName ?? ''))
+// A sheet built for another receipt template prints only part of its columns.
+// Reported as a warning rather than an error: the import still works, the
+// user just needs to know which columns will not reach the receipt.
+function templateMismatchWarning(headers, templateId) {
+  const { unexpectedOnly, missingOnly } = compareSheetColumns(headers, templateId)
+  if (!unexpectedOnly.length && !missingOnly.length) return ''
+  const parts = []
+  if (unexpectedOnly.length) {
+    parts.push(`On the sheet, will not print: ${unexpectedOnly.join(', ')}`)
+  }
+  if (missingOnly.length) {
+    parts.push(`Not on the sheet, will print: ${missingOnly.join(', ')}`)
+  }
+  return `This sheet does not match the receipt template selected in Settings (${getReceiptTemplateName(
+    templateId
+  )}). ${parts.join('; ')}.`
 }
 
 // Two grouped state objects:
-// csv: file selection, parsing, validation, per-row selection
+// file: selection, parsing, validation, per-row selection
 // print: printing lifecycle (status, current/total, succeeded/failed)
-export function useBulkPrinting(api) {
-  // --- CSV / validation state ---
-  const [csvFile, setCsvFile] = useState(null)
+export function useBulkPrinting(api, receiptTemplateId) {
+  // --- File / validation state ---
+  const [selectedFile, setSelectedFile] = useState(null)
   const [fileName, setFileName] = useState('')
   const [parsed, setParsed] = useState({ headers: [], rows: [] })
   const [validation, setValidation] = useState(null) // null | { valid, errors, rows: [...] }
@@ -60,26 +74,15 @@ export function useBulkPrinting(api) {
     URL.revokeObjectURL(url)
   }, [])
 
-  // Same columns in both formats — only the file format differs.
-  const handleTemplateDownload = useCallback(
-    async (format = 'xlsx') => {
-      if (format === 'csv') {
-        downloadBlob(
-          new Blob([buildCsvTemplate()], { type: 'text/csv' }),
-          'batch-print-template.csv'
-        )
-        return
-      }
-      const { buffer, fileName } = await api.getSpreadsheetTemplate()
-      downloadBlob(
-        new Blob([buffer], {
-          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        }),
-        fileName
-      )
-    },
-    [api, downloadBlob]
-  )
+  const handleTemplateDownload = useCallback(async () => {
+    const { buffer, fileName } = await api.getSpreadsheetTemplate()
+    downloadBlob(
+      new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      }),
+      fileName
+    )
+  }, [api, downloadBlob])
 
   const processFile = useCallback(
     async (file) => {
@@ -87,12 +90,12 @@ export function useBulkPrinting(api) {
       try {
         let parsedResult
         try {
-          if (isSpreadsheet(file.name)) {
-            const buffer = await file.arrayBuffer()
-            parsedResult = await api.parseSpreadsheet(buffer)
-          } else {
-            parsedResult = parseCsv(await file.text())
+          // Drag and drop bypasses the file picker's accept list, so the
+          // extension is checked here too: ExcelJS reads nothing else.
+          if (!/\.xlsx?$/i.test(String(file.name ?? ''))) {
+            throw new Error('Only Excel files (.xlsx, .xlsm) are supported')
           }
+          parsedResult = await api.parseSpreadsheet(await file.arrayBuffer())
         } catch (error) {
           setParsed({ headers: [], rows: [] })
           setValidation({
@@ -108,11 +111,20 @@ export function useBulkPrinting(api) {
 
         setParsed(parsedResult)
 
-        const validationResult = validateCsvImport(parsedResult)
-        setValidation(validationResult)
+        const validationResult = validateImport(parsedResult)
+        // Skipped when the file already failed at the file level (a missing
+        // required column): that error says it better than this warning.
+        const mismatch =
+          receiptTemplateId && validationResult.errors.length === 0
+            ? templateMismatchWarning(parsedResult.headers, receiptTemplateId)
+            : ''
+        const result = mismatch
+          ? { ...validationResult, warnings: [mismatch, ...validationResult.warnings] }
+          : validationResult
+        setValidation(result)
 
-        if (validationResult.valid) {
-          const allRowNumbers = new Set(validationResult.rows.map((r) => r.rowNumber))
+        if (result.valid) {
+          const allRowNumbers = new Set(result.rows.map((r) => r.rowNumber))
           setSelectedRowNumbers(allRowNumbers)
         } else {
           setSelectedRowNumbers(new Set())
@@ -121,14 +133,14 @@ export function useBulkPrinting(api) {
         setProcessing(false)
       }
     },
-    [api]
+    [api, receiptTemplateId]
   )
 
   const handleFileChange = useCallback(
     (event) => {
       const file = event.target.files?.[0]
       if (!file) return
-      setCsvFile(file)
+      setSelectedFile(file)
       setFileName(file.name)
       setParsed({ headers: [], rows: [] })
       setValidation(null)
@@ -143,7 +155,7 @@ export function useBulkPrinting(api) {
       event.preventDefault()
       const file = event.dataTransfer.files?.[0]
       if (!file) return
-      setCsvFile(file)
+      setSelectedFile(file)
       setFileName(file.name)
       processFile(file)
     },
@@ -151,7 +163,7 @@ export function useBulkPrinting(api) {
   )
 
   const handleRemoveFile = useCallback(() => {
-    setCsvFile(null)
+    setSelectedFile(null)
     setFileName('')
     setParsed({ headers: [], rows: [] })
     setValidation(null)
@@ -199,7 +211,7 @@ export function useBulkPrinting(api) {
 
         // Re-validate through the importer so an edited row is held to exactly
         // the same rules as an imported one.
-        const result = validateCsvImport({
+        const result = validateImport({
           headers: prev.headers ?? REQUIRED_FIELDS,
           rows: [updatedEntry]
         })
@@ -232,7 +244,7 @@ export function useBulkPrinting(api) {
       return
     }
     // Nothing is running: clear the page so another file can be loaded.
-    setCsvFile(null)
+    setSelectedFile(null)
     setFileName('')
     setParsed({ headers: [], rows: [] })
     setValidation(null)
@@ -444,8 +456,8 @@ export function useBulkPrinting(api) {
   )
 
   return {
-    // CSV side
-    csvFile,
+    // File side
+    selectedFile,
     fileName,
     parsed,
     validation,

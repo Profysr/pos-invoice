@@ -1,8 +1,8 @@
 // Column spec for the bulk-print import file.
 //
-// Single source of truth for: the generated .xlsx template, the .csv template,
-// the importer's column checks, and the bulk preview table. The app and the
-// spreadsheet can therefore never drift apart.
+// Single source of truth for: the generated .xlsx template, the importer's
+// column checks, and the bulk preview table. The app and the spreadsheet can
+// therefore never drift apart.
 //
 // The .xlsx template follows the receipt template selected in Settings: a
 // column marked with `templates` only appears on the sheets of those templates.
@@ -328,5 +328,38 @@ export function bulkTemplateId(templateId) {
  */
 export function bulkColumnsForTemplate(templateId) {
   const id = bulkTemplateId(templateId)
-  return BULK_TEMPLATE_COLUMNS.filter((column) => !column.templates || column.templates.includes(id))
+  return BULK_TEMPLATE_COLUMNS.filter(
+    (column) => !column.templates || column.templates.includes(id)
+  )
+}
+
+/**
+ * Compare a sheet's header row with the columns the selected receipt template
+ * prints.
+ *
+ * A column the sheet has but the template does not print is dead on that sheet,
+ * and a column the template prints but the sheet has no such column is filled
+ * with nothing. Either means the sheet was built for another template.
+ *
+ * Headers outside the spec are ignored: the importer drops them anyway.
+ *
+ * @param {string[]} headers - header row as read from the sheet
+ * @param {string} templateId - receipt template the sheet will be printed with
+ * @returns {{ unexpectedOnly: string[], missingOnly: string[] }}
+ */
+export function compareSheetColumns(headers, templateId) {
+  const onSheet = new Set(
+    (headers ?? []).filter((header) => BULK_TEMPLATE_HEADERS.includes(header))
+  )
+  const printed = new Set(bulkColumnsForTemplate(templateId).map((column) => column.header))
+  // Walked in sheet order so the reported columns keep the order they have in
+  // the template, not the order they happen to appear in the file.
+  return {
+    unexpectedOnly: BULK_TEMPLATE_HEADERS.filter(
+      (header) => onSheet.has(header) && !printed.has(header)
+    ),
+    missingOnly: BULK_TEMPLATE_HEADERS.filter(
+      (header) => !onSheet.has(header) && printed.has(header)
+    )
+  }
 }

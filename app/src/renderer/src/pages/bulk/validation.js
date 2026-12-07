@@ -1,10 +1,11 @@
-// Validation for bulk imports (CSV and XLSX share this code path).
+// Validation for bulk imports (XLSX). Shared by the importer, the row editor
+// and the sample generator.
 //
 // A row is normalized first (defaults, state names, weight split), then
 // checked with the same rules the invoice form uses
 // (src/shared/invoice-validation.js). Normalized rows use the invoice form's
 // field names, so they map 1:1 onto the database columns.
-import { BULK_TEMPLATE_HEADERS, REQUIRED_FIELDS } from '../../../../shared/bulk-template.js'
+import { REQUIRED_FIELDS } from '../../../../shared/bulk-template.js'
 import { normalizeStateCode } from '../../../../shared/us-states.js'
 import {
   DEFAULT_CARD_PAYMENT_TYPE,
@@ -96,7 +97,7 @@ export function normalizeEntry(raw) {
 
 // Validate the whole import. Returns { valid, errors, warnings, rows, truncated }
 // where rows carries validation state per row: { rowNumber, entry, errors, isValid }.
-export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH }) {
+export function validateImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH }) {
   const missing = REQUIRED_FIELDS.filter((field) => !headers.includes(field))
   if (missing.length > 0) {
     return {
@@ -159,10 +160,4 @@ export function validateCsvImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH 
     rows: results,
     truncated
   }
-}
-
-// The CSV template mirrors the spreadsheet exactly: same columns, same order,
-// same validation. Only the file format differs.
-export function buildCsvTemplate() {
-  return BULK_TEMPLATE_HEADERS.join(',') + '\n'
 }
