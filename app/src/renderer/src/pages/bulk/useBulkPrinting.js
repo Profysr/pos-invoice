@@ -168,6 +168,16 @@ export function useBulkPrinting(api, receiptTemplateId) {
     setParsed({ headers: [], rows: [] })
     setValidation(null)
     setSelectedRowNumbers(new Set())
+    // Remove is a full page reset: clear the print results too so a failed or
+    // completed batch doesn't linger after the file picker is emptied.
+    setStatus('idle')
+    setCancelling(false)
+    setCurrentReceipt(0)
+    setTotalReceipts(0)
+    setSucceededCount(0)
+    setFailedCount(0)
+    setBatchId(null)
+    setBatchNumber('')
   }, [])
 
   const handleToggleRow = useCallback((rowNumber) => {
