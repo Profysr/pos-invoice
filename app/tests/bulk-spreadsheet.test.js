@@ -17,7 +17,7 @@ test('spreadsheet template: header row matches the shared column spec', async ()
   const { headers } = await readTemplate()
   deepStrictEqual(
     headers,
-    bulkColumnsForTemplate().map((column) => column.header)
+    bulkColumnsForTemplate().map((column) => column.key)
   )
 })
 

@@ -379,18 +379,21 @@ export function bulkColumnsForTemplate(templateId) {
  * @returns {{ unexpectedOnly: string[], missingOnly: string[] }}
  */
 export function compareSheetColumns(headers, templateId) {
+  // Normalize headers to internal field keys so callers can pass either
+  // display names or internal keys (parseSpreadsheet returns keys).
+  const normalizedHeaders = (headers ?? []).map((header) => columnKeyFor(header))
   const onSheet = new Set(
-    (headers ?? []).filter((header) => BULK_TEMPLATE_HEADERS.includes(header))
+    normalizedHeaders.filter((key) => BULK_TEMPLATE_KEYS.includes(key))
   )
-  const printed = new Set(bulkColumnsForTemplate(templateId).map((column) => column.header))
+  const printed = new Set(bulkColumnsForTemplate(templateId).map((column) => column.key))
   // Walked in sheet order so the reported columns keep the order they have in
   // the template, not the order they happen to appear in the file.
   return {
-    unexpectedOnly: BULK_TEMPLATE_HEADERS.filter(
-      (header) => onSheet.has(header) && !printed.has(header)
+    unexpectedOnly: BULK_TEMPLATE_KEYS.filter(
+      (key) => onSheet.has(key) && !printed.has(key)
     ),
-    missingOnly: BULK_TEMPLATE_HEADERS.filter(
-      (header) => !onSheet.has(header) && printed.has(header)
+    missingOnly: BULK_TEMPLATE_KEYS.filter(
+      (key) => !onSheet.has(key) && printed.has(key)
     )
   }
 }

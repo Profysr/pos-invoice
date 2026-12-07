@@ -5,7 +5,7 @@
 // checked with the same rules the invoice form uses
 // (src/shared/invoice-validation.js). Normalized rows use the invoice form's
 // field names, so they map 1:1 onto the database columns.
-import { REQUIRED_FIELDS } from '../../../../shared/bulk-template.js'
+import { REQUIRED_FIELDS, columnKeyFor } from '../../../../shared/bulk-template.js'
 import { normalizeStateCode } from '../../../../shared/us-states.js'
 import {
   DEFAULT_CARD_PAYMENT_TYPE,
@@ -98,13 +98,16 @@ export function normalizeEntry(raw) {
 // Validate the whole import. Returns { valid, errors, warnings, rows, truncated }
 // where rows carries validation state per row: { rowNumber, entry, errors, isValid }.
 export function validateImport({ headers, rows, maxRows = MAX_ROWS_PER_BATCH }) {
-  const missing = REQUIRED_FIELDS.filter((field) => !headers.includes(field))
+  // Normalize headers to internal field keys so display names from the sheet
+  // match the internal names used by REQUIRED_FIELDS and validation rules.
+  const normalizedHeaders = (headers ?? []).map((header) => columnKeyFor(header))
+  const missing = REQUIRED_FIELDS.filter((field) => !normalizedHeaders.includes(field))
   if (missing.length > 0) {
     return {
       valid: false,
       errors: [`Missing required columns: ${missing.join(', ')}`],
       warnings: [],
-      headers,
+      headers: normalizedHeaders,
       rows: [],
       truncated: false
     }
