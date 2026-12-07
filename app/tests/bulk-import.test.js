@@ -88,7 +88,7 @@ test('validateImport: keeps the exact account number of an imported row', () => 
 test('validateImport: flags an unknown payment type', () => {
   const result = validateImport({
     headers: BULK_TEMPLATE_HEADERS,
-    rows: [{ ...VALID_ROW, paymentMethod: 'Cash' }]
+    rows: [{ ...VALID_ROW, paymentMethod: 'Cash', includePayment: true }]
   })
   strictEqual(result.rows[0].isValid, false)
   ok(result.rows[0].errors.some((e) => e.includes('Payment type')))

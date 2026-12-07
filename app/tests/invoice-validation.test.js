@@ -69,10 +69,14 @@ test('the sender name is no longer collected, so an empty one passes', () => {
 })
 
 test('the payment type must be Credit or Debit', () => {
-  assert.equal(RECEIPT_VALIDATORS.paymentMethod('Credit'), null)
-  assert.equal(RECEIPT_VALIDATORS.paymentMethod('debit'), null)
-  assert.equal(RECEIPT_VALIDATORS.paymentMethod(''), null)
-  assert.match(RECEIPT_VALIDATORS.paymentMethod('Cash'), /Credit, Debit/)
+  const withPayment = { includePayment: true }
+  assert.equal(RECEIPT_VALIDATORS.paymentMethod('Credit', withPayment), null)
+  assert.equal(RECEIPT_VALIDATORS.paymentMethod('debit', withPayment), null)
+  assert.equal(RECEIPT_VALIDATORS.paymentMethod('', withPayment), 'Payment type is required')
+  assert.match(RECEIPT_VALIDATORS.paymentMethod('Cash', withPayment), /Credit, Debit/)
+  // Section off: no validation
+  assert.equal(RECEIPT_VALIDATORS.paymentMethod('', {}), null)
+  assert.equal(RECEIPT_VALIDATORS.paymentMethod('Cash', {}), null)
 })
 
 test('every validator tolerates a missing value', () => {
